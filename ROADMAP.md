@@ -2,6 +2,19 @@
 
 Deadline: end of fall semester (late December 2026). Today: Oct 26 → about 8 weeks.
 
+## Team and tools
+
+We're making one game design as **two builds**, and both use the same art.
+
+| | Charles | Collaborator |
+|---|---|---|
+| Engine | This repo: C# + Raylib software renderer (from kfdf/fake-doom) | Unity (URP), starting from scratch |
+| Goal | Learn C# and how a game engine works from the inside | Learn Unity and 3D asset creation |
+| Makes | Engine and gameplay code; Doom-format maps for this build | All 3D assets in **Blender**; the Unity build, including its levels |
+
+Shared between the two builds: the lore, the floor layouts, the weapon list, the palette
+(`art/palette/`) and every texture and model.
+
 ## The pitch
 
 A roguelike Doom clone. You die, you get stronger, you try again. Clear the 6th floor to win.
@@ -23,8 +36,9 @@ basement levels of the facility, killing the scientists and guards (SCP vibe).
 | Made | **first** | after cute is done |
 
 **Slips** are the core trick. The game flashes the real art for about 2 frames, then snaps back to
-cute. They start rare and get more frequent floor by floor. In the engine, a slip just swaps which
-texture/sprite set (and palette) gets drawn for a few frames.
+cute. They start rare and get more frequent floor by floor. Either build handles a slip the same
+way: for a few frames, it draws the "real" set of textures, models or sprites instead of the cute
+one.
 
 ## Floors
 
@@ -37,10 +51,14 @@ texture/sprite set (and palette) gets drawn for a few frames.
 | 5 | | | Mini-boss, with lots of slips during the fight | more |
 | 6 | The realization. Full gruesome fight. | — | **Final boss** | reality |
 
+Each floor gets a top-down layout sketch (rooms, doors, enemy spots, exit) in `design/floors/`.
+Both builds follow the same sketch.
+
 ## Weapons
 
-The player's hands are drawn together with each weapon as a first-person sprite (Doom-style). The
-HUD face is a separate portrait.
+Each weapon is modeled together with the player's hands in Blender. Unity uses the 3D model as the
+first-person viewmodel, and the Raylib build uses rendered sprite frames of it. The HUD face is a
+separate 2D portrait.
 
 | Slot | Cute | Real / role | Status |
 |---|---|---|---|
@@ -53,7 +71,19 @@ HUD face is a separate portrait.
 | Throwable | Glow stick | Flashbang / stun | decided |
 | Throwable melee | ? (game controller was rejected) | Thrown axe/knife | **open** |
 
-## What the engine has today vs. what we need
+## Getting assets from Blender into each build
+
+| Asset | Unity build | Raylib build |
+|---|---|---|
+| Weapons + hands | Import the `.fbx` / `.blend` with its animations | Render each animation frame from a fixed first-person camera → PNG |
+| Enemies, bosses, items | Import the 3D model | Render PNG frames. Front view only to start; add 8 Doom-style rotations if there's time |
+| Wall / floor textures | PNG on a material, Point filtering | Same PNG. Walls 64 or 128 px wide × 128 tall; floors/ceilings exactly 64×64 |
+| Colors | `art/palette/DoomPalette.shader` snaps the screen to the palette | Sprites/textures are converted to the palette when imported into a WAD with SLADE |
+
+Rendered frames go in `art/sprites/<thing>/<animation>_<frame>.png`, and textures go in
+`art/textures/`. Both builds read from these folders.
+
+## What the Raylib engine has today vs. what it needs
 
 The engine (from kfdf/fake-doom) is a renderer and nothing else. It draws Doom maps, but there's no
 game yet:
@@ -63,36 +93,35 @@ game yet:
   projectiles, enemy AI, health/damage, pickups, level exits, death/restart, meta-progression
   saves, sound.
 
-Floors are built as Doom maps in **Ultimate Doom Builder** (or SLADE) and loaded as a PWAD. The engine
-already loads PWADs: `dotnet run -- 0 floors.wad`.
+Charles builds this version's floors as Doom maps in **Ultimate Doom Builder** (or SLADE), loaded
+as a PWAD. The engine already loads PWADs: `dotnet run -- 0 floors.wad`.
 
 ## Schedule (one week per row)
 
-Code = Charles (writing it himself to learn C#; Claude explains and reviews). Art = collaborator.
+Charles writes his code himself to learn C#; Claude explains and reviews.
 
-| Week | Code | Art / maps | Done when |
+| Week | Charles (Raylib build) | Collaborator (Blender + Unity build) | Both done when |
 |---|---|---|---|
-| 1 · Oct 26 | Builds and runs. WASD + mouse look. Wall collision (slide along walls). | Style sheet (palette, keywords). Hands + slingshot sprite. | You can walk E1M1 without clipping through walls, and the slingshot is drawn on screen. |
-| 2 · Nov 2 | Weapon system: hug + slingshot (projectile). HUD: health, ammo, face. | Floor 1 blockout in Doom Builder. Guard sprite. | Shooting a wall spawns a candy projectile. |
-| 3 · Nov 9 | Enemy AI (idle → chase → attack → hurt → die). Player damage and death. | Guard animation frames. Floor 1 textures. | **Floor 1 is playable from start to finish.** |
-| 4 · Nov 16 | Floor exit → next map. Death → back to floor 1, with XP/upgrades saved to a file. Bubble blower. | Floor 2 map. Bubble blower sprite. | Die, respawn stronger, reach floor 2. |
-| 5 · Nov 23 *(Thanksgiving, light week)* | Pickups. Water balloon + glow stick. Mini-boss behavior. | Floor 3 map + mini-boss. | Floor 3 mini-boss can be beaten. |
-| 6 · Nov 30 | Slip system (swap art sets). Super Soaker. | Floors 4–5. First "real" art set. | Slips show up on floor 4. |
-| 7 · Dec 7 | Candy cane. Final boss. Sound. | Floor 6 + boss. Real-style art for the rest. | **The whole game can be beaten.** |
-| 8 · Dec 14 | Bug fixes, balance, release build. **No new features.** | Polish. | Ship it. |
+| 1 · Oct 26 | Builds and runs. WASD + mouse look. Wall collision (slide along walls). | Unity URP project + palette shader. First-person controller. Hands + slingshot model. | Both builds: walk around without going through walls. |
+| 2 · Nov 2 | Weapon system: hug + slingshot (projectile). HUD: health, ammo, face. Slingshot sprite frames on screen. | Slingshot shooting + animation. Render slingshot frames for Charles. Guard model. Floor 1 sketch. | Slingshot fires in both builds. |
+| 3 · Nov 9 | Enemy AI (idle → chase → attack → hurt → die). Player damage and death. Floor 1 map. | Guard AI + animations; render guard frames. Floor 1 textures. Floor 1 level in Unity. | **Floor 1 playable start to finish in both builds.** |
+| 4 · Nov 16 | Floor exit → next map. Death → back to floor 1, with XP/upgrades saved to a file. Bubble blower. Floor 2 map. | Same features in Unity. Bubble blower model. Floor 2. | Die, respawn stronger, reach floor 2. |
+| 5 · Nov 23 *(Thanksgiving, light week)* | Pickups. Water balloon + glow stick. Mini-boss behavior. Floor 3 map. | Throwables. Floor 3 + mini-boss model. | Floor 3 mini-boss can be beaten. |
+| 6 · Nov 30 | Slip system (swap art sets). Super Soaker. Floors 4–5. | Slips in Unity. Super Soaker. First "real" art set. Floors 4–5. | Slips show up on floor 4. |
+| 7 · Dec 7 | Candy cane. Final boss. Sound. Floor 6. | Candy cane. Final boss model. Real-style art for the rest. Floor 6. | **The whole game can be beaten.** |
+| 8 · Dec 14 | Bug fixes, balance, release build. **No new features.** | Same. | Ship it. |
 
 If a week slips, cut from the bottom of this list first: throwable melee, candy cane, floor 5
-mini-boss, real-style art for every sprite (slips can use a palette shift instead), sound.
+mini-boss, real-style art for every sprite (slips can use a palette shift instead), enemy rotation
+sprites, sound.
 
 ## Open questions
 
-1. **Unity vs. this engine. (Not agreed yet.)** The collaborator wants Unity; Charles wants to keep
-   this Raylib engine to learn Raylib and how a game engine actually works. Proposed compromise: the
-   game stays here, and the collaborator uses Unity (or Blender) as an **art tool**, building and
-   animating the 3D hand and weapon models there and rendering them out as 2D sprite frames.
-2. **Colors.** The engine draws in 256 colors using Doom's palette, which is mostly browns and reds,
-   so pastels will look muddy. We need our own palette (PLAYPAL + COLORMAP), and it has to be chosen
-   **before** lots of art gets made.
+1. **What gets submitted?** Both builds, or does one count as "the" game? This decides whether the
+   two builds have to match feature for feature.
+2. **Colors.** Both builds use Doom's 256-color palette (`art/palette/`). It's mostly browns and
+   reds, so pastels will look muddy. If we switch to a custom palette, decide **before** lots of art
+   gets made.
 3. **Roguelike progression.** What carries over after you die? (XP → stat upgrades? Weapons you keep
    unlocked? Do you restart at floor 1 every time?)
 4. **Throwable melee** cute version (see Weapons).
