@@ -171,7 +171,7 @@ while (!Raylib.WindowShouldClose()) {
   if (Raylib.IsKeyPressed(KeyboardKey.Tab)) {
     showMap = !showMap;
   }
-  if (Raylib.IsKeyPressed(KeyboardKey.D)) {
+  if (Raylib.IsKeyPressed(KeyboardKey.E)) {
     input.doorsOpen = !input.doorsOpen;     // open every door / lower every lift
   }
   if (Raylib.IsKeyPressed(KeyboardKey.L)) {
@@ -187,16 +187,18 @@ while (!Raylib.WindowShouldClose()) {
   input.decThreads = Raylib.IsKeyPressed(KeyboardKey.End);
   // Held keys: movement. `||` means "or" — arrow keys OR numpad both work.
   // C#: KeyboardKey.Up is an "enum" value: a named constant for a key code.
-  input.forward = Raylib.IsKeyDown(KeyboardKey.Up) || Raylib.IsKeyDown(KeyboardKey.Kp8);
-  input.back = Raylib.IsKeyDown(KeyboardKey.Down) || Raylib.IsKeyDown(KeyboardKey.Kp2);
+  input.forward = Raylib.IsKeyDown(KeyboardKey.Up) || Raylib.IsKeyDown(KeyboardKey.Kp8) || Raylib.IsKeyDown(KeyboardKey.W);
+  input.back = Raylib.IsKeyDown(KeyboardKey.Down) || Raylib.IsKeyDown(KeyboardKey.Kp2) || Raylib.IsKeyDown(KeyboardKey.S);
   input.left = Raylib.IsKeyDown(KeyboardKey.Left) || Raylib.IsKeyDown(KeyboardKey.Kp4);
   input.right = Raylib.IsKeyDown(KeyboardKey.Right) || Raylib.IsKeyDown(KeyboardKey.Kp6);
-  input.up = Raylib.IsKeyDown(KeyboardKey.Q);
-  input.down = Raylib.IsKeyDown(KeyboardKey.A);
+  input.up = Raylib.IsKeyDown(KeyboardKey.R);
+  input.down = Raylib.IsKeyDown(KeyboardKey.F);
   input.zoomIn = Raylib.IsKeyDown(KeyboardKey.Z);
   input.zoomOut = Raylib.IsKeyDown(KeyboardKey.X);
   input.creep = Raylib.IsKeyDown(KeyboardKey.LeftShift);
   input.strafe = Raylib.IsKeyDown(KeyboardKey.LeftAlt);
+  input.strafeLeft = Raylib.IsKeyDown(KeyboardKey.A);
+  input.strafeRight = Raylib.IsKeyDown(KeyboardKey.D);
   // Space: slow-motion mode that shows the frame being drawn column by column.
   // It hands the renderer a "callback" (drawSceneCallback, below) to call
   // after every column, so the screen updates mid-frame.
@@ -413,7 +415,7 @@ void drawPixels() {
 class InputState {
   public bool forward, back, left, right, up, down,
     zoomIn, zoomOut, strafe, creep, doorsOpen, fullbright, noblock, 
-    incResolution, decResolution, incThreads, decThreads;
+    incResolution, decResolution, incThreads, decThreads, strafeLeft, strafeRight;
 }
 
 // Adds a .ToInt() method to every double: `3.7.ToInt()` → 3 (drops the decimals).

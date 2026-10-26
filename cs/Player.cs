@@ -80,7 +80,16 @@ class Player {
         if (angle >= 360) angle -= 360;
       }
     }
-
+    // --- Step B2: strafe with A / D ----------------------------------------
+    if (input.strafeRight) {
+      dx += losDy;
+      dy -= losDx;
+    }
+    if (input.strafeLeft) {
+      dx -= losDy;
+      dy += losDx;
+    }
+    
     // --- Step C: actually move ----------------------------------------------
     // C#: `!=` means "not equal", `||` means "or".
     if (dx != 0 || dy != 0) {

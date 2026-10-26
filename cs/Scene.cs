@@ -306,11 +306,12 @@ class Scene {
     int segmentIdx = subsectors[childIdx].firstSegIdx;
     return segments[segmentIdx].frontSectorIdx;
   }  
-  // Called once per frame: doors (the D key), light effects, scrolling walls
+  // Called once per frame: doors (the E key), light effects, scrolling walls
   // and animated textures.
   public void Update(InputState input) {
-    // Doors: a closed door is a sector whose floor == ceiling. D opens all of
-    // them at once (and lowers lifts); pressing D again puts them back.
+    // Doors: a closed door is a sector whose floor == ceiling. E opens all of
+    // them at once (and lowers lifts); pressing E
+    // again puts them back.
     // doorSectors remembers each changed sector's original height.
     // Real doors that open when you walk up and press "use" will replace this.
     frameCount++; 
