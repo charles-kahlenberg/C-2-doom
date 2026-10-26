@@ -32,8 +32,12 @@ basement levels of the facility, killing the scientists and guards (SCP vibe).
 
 | | Cute (what you see) | Real (what's happening) |
 |---|---|---|
-| Look | chromatic, flowery, bubbly, round, pink, pastel | edgy, grungy, sharp, gross |
-| Made | **first** | after cute is done |
+| Look | A **kid's drawing**: mostly black-and-white, on paper, thick black outlines, scribbled over with colored pencil the way a kid would. Random pops of color (flowers) everywhere. | Realistic, grungy, visceral, gory |
+| Made | **Same time** as real: one model per asset, two looks | Same time as cute |
+
+The cute look is cheap to make: take the same model, make it plain white with a black outline
+(e.g. the hands), then scribble colored pencil over it. Because both looks come from one model,
+the collaborator can do cute and real together instead of finishing cute first.
 
 **Slips** are the core trick. The game flashes the real art for about 2 frames, then snaps back to
 cute. They start rare and get more frequent floor by floor. Either build handles a slip the same
@@ -107,21 +111,22 @@ Charles writes his code himself to learn C#; Claude explains and reviews.
 | 3 · Nov 9 | Enemy AI (idle → chase → attack → hurt → die). Player damage and death. Floor 1 map. | Guard AI + animations; render guard frames. Floor 1 textures. Floor 1 level in Unity. | **Floor 1 playable start to finish in both builds.** |
 | 4 · Nov 16 | Floor exit → next map. Death → back to floor 1, with XP/upgrades saved to a file. Bubble blower. Floor 2 map. | Same features in Unity. Bubble blower model. Floor 2. | Die, respawn stronger, reach floor 2. |
 | 5 · Nov 23 *(Thanksgiving, light week)* | Pickups. Water balloon + glow stick. Mini-boss behavior. Floor 3 map. | Throwables. Floor 3 + mini-boss model. | Floor 3 mini-boss can be beaten. |
-| 6 · Nov 30 | Slip system (swap art sets). Super Soaker. Floors 4–5. | Slips in Unity. Super Soaker. First "real" art set. Floors 4–5. | Slips show up on floor 4. |
-| 7 · Dec 7 | Candy cane. Final boss. Sound. Floor 6. | Candy cane. Final boss model. Real-style art for the rest. Floor 6. | **The whole game can be beaten.** |
+| 6 · Nov 30 | Slip system (swap art sets). Super Soaker. Floors 4–5. | Slips in Unity. Super Soaker. Floors 4–5. | Slips show up on floor 4. |
+| 7 · Dec 7 | Candy cane. Final boss. Sound. Floor 6. | Candy cane. Final boss model. Floor 6. | **The whole game can be beaten.** |
 | 8 · Dec 14 | Bug fixes, balance, release build. **No new features.** | Same. | Ship it. |
 
 If a week slips, cut from the bottom of this list first: throwable melee, candy cane, floor 5
-mini-boss, real-style art for every sprite (slips can use a palette shift instead), enemy rotation
+mini-boss, real-style versions of minor sprites (slips can use a palette shift instead), enemy rotation
 sprites, sound.
 
 ## Open questions
 
 1. **What gets submitted?** Both builds, or does one count as "the" game? This decides whether the
    two builds have to match feature for feature.
-2. **Colors.** Both builds use Doom's 256-color palette (`art/palette/`). It's mostly browns and
-   reds, so pastels will look muddy. If we switch to a custom palette, decide **before** lots of art
-   gets made.
+2. **Colors.** Both builds use Doom's 256-color palette (`art/palette/`). The kid's-drawing style
+   (mostly black, white and paper with a few bright scribbles) fits it much better than pastels did,
+   and Doom's palette is good at gore. Still, test a cute texture through the palette shader before
+   lots of art gets made, in case the colored-pencil colors come out muddy.
 3. **Roguelike progression.** What carries over after you die? (XP → stat upgrades? Weapons you keep
    unlocked? Do you restart at floor 1 every time?)
 4. **Throwable melee** cute version (see Weapons).
