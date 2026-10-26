@@ -1,3 +1,10 @@
+// ============================================================================
+// Renderer/Block.cs — a speed trick for floors/ceilings: merges rectangles of the
+// same texture/height/light into long rows before drawing (similar to Doom's
+// "visplanes"). Toggle it off with B to compare. You can ignore this file.
+// C#: blockPool reuses BlockRenderer objects instead of making new ones every
+// frame, so the garbage collector has less to clean up.
+// ============================================================================
 partial class Renderer {
   Stack<BlockRenderer> blockPool = [];
   BlockRenderer acquireBlockRenderer(byte[] texture, double height, int colormapIdx) {

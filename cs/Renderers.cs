@@ -1,3 +1,12 @@
+// ============================================================================
+// Renderers.cs — the boss of all the 3D Renderer objects. The screen is split into
+// `threads` vertical strips and each strip gets its own Renderer, so several CPU
+// cores can draw at once. Program.cs only talks to this class.
+// Update() handles PageUp/PageDown (resolution) and Home/End (thread count) by
+// rebuilding the renderers.
+// C#: `public int NodeCount => ...` is an "expression-bodied property": a value
+// that is calculated every time it's read.
+// ============================================================================
 class Renderers {
   Scene scene;
   Player player;

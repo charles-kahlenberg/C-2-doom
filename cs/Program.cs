@@ -1,4 +1,21 @@
-﻿global using System;
+﻿// ============================================================================
+// Program.cs — the entry point. Runs top to bottom when the game starts:
+//   1. load the WAD (the game data file: maps, textures, sprites, palette)
+//   2. load the first map and place the player
+//   3. open a window with Raylib
+//   4. the GAME LOOP: read input → update world + player → render → show on screen
+//
+// C#: this file uses "top-level statements" — there's no `class Program` or
+// `static void Main()`. The compiler treats the loose code in this file as Main.
+// The classes it uses live in the other .cs files (Player.cs, Scene.cs, ...)
+// plus InputState at the bottom of this file.
+//
+// Comments starting with "C#:" explain a language feature; the rest explain the game.
+// ============================================================================
+
+// C#: `using X;` lets you write `File` instead of `System.IO.File`.
+// `global using` does that for every .cs file in the project at once.
+global using System;
 global using System.Collections.Generic;
 global using System.Linq;
 using System.Collections.Concurrent;
@@ -9,10 +26,24 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Raylib_cs;
 
+// ---------------------------------------------------------------------------
+// 1. Load the WAD
+// ---------------------------------------------------------------------------
+
+// Which game data to use: 0 = doom1.wad (shareware, the default),
+// 1 = doom.wad (full Doom), 2 = doom2.wad.
+// C#: `args` holds the command-line arguments: `dotnet run -- 2` makes args[0] == "2".
+// int.Parse turns the text "2" into the number 2.
 int doomVersion = 0;
 if (args.Length > 0) {
   doomVersion = int.Parse(args[0]);
 }
+
+// Looks for a file named `name` in the folder the game runs from, then in each
+// parent folder, so doom1.wad in the repo root is found from cs/bin/Debug/...
+// C#: a function declared inside top-level code is a "local function".
+// try/catch: if File.OpenRead throws an error (file not there), the empty
+// catch { } ignores it and the loop tries the parent folder.
 FileStream OpenWad(string name) {
   string path = AppContext.BaseDirectory[..^1];
   while (path != null) {
@@ -26,20 +57,38 @@ FileStream OpenWad(string name) {
   }
   throw new Exception($"{name} not found");
 }
+// C#: a "switch expression" picks a value: 1 → "doom.wad", 2 → "doom2.wad",
+// and `_` means "anything else".
 var wad = new WadReader(OpenWad(doomVersion switch {
   1 => "doom.wad",
   2 => "doom2.wad",
   _ => "doom1.wad",
 }));
+// Any further arguments are PWADs ("patch WADs": custom maps/art, like our
+// floors will be). Each one is layered on top; if it doesn't have something,
+// the reader falls back to the WAD underneath.
+// C#: args.Skip(1) = every argument except the first.
 foreach (string arg in args.Skip(1)) {
   wad = new WadReader(OpenWad(arg), wad);
 }
 
+// ---------------------------------------------------------------------------
+// 2. Load the first map
+// ---------------------------------------------------------------------------
+
+// Doom 1 maps are named E<episode>M<map> (E1M1); Doom 2 maps are MAP01, MAP02...
 string mapName = doomVersion == 2 ? "MAP01" : "E1M1";
 string skyTexture = "SKY1";
+// Scene = everything about the current map: walls, rooms, monsters. See Scene.cs.
 var scene = new Scene(wad, mapName, skyTexture);
 
+// The renderer doesn't produce colors directly: every pixel is a number 0–255,
+// an index into the palette (Doom's 256 colors). The palette turns an index into
+// a real color. Colors are stored as one uint: 0xAABBGGRR (alpha, blue, green, red).
 var normalPalette = wad.ReadPalette(0);
+// A brightened copy of the palette, toggled with O.
+// C#: `color >> 8 & 0xff` shifts the bits right 8 places and keeps the lowest
+// 8 bits — that's how you pull one byte (green here) out of a packed color.
 var overbrightPalette = normalPalette.AsSpan().ToArray();
 for (int i = 0; i < overbrightPalette.Length; i++) {
   uint color = overbrightPalette[i];
@@ -51,19 +100,36 @@ for (int i = 0; i < overbrightPalette.Length; i++) {
   b = Math.Min(0xff, (b + 30) * 3 / 2);
   overbrightPalette[i] =  0xff000000 | b << 16 | g << 8 | r;
 }
-var palette = overbrightPalette;
+var palette = overbrightPalette;   // the palette currently in use
 
+// One InputState object, reused every frame — the loop overwrites its fields.
+// C#: `var` lets the compiler work out the type (here: InputState).
+// `new` creates an object from a class.
 var input = new InputState();
 var player = new Player(scene);
+// The 3D view is drawn at 320×200 (Doom's original resolution) on 1 thread.
+// PageUp/PageDown change the resolution; Home/End change the thread count.
 var renderers = new Renderers(scene, player, 320, 200, 1);
 
+// ---------------------------------------------------------------------------
+// 3. Open the window (Raylib handles the window, keyboard, mouse and drawing)
+// ---------------------------------------------------------------------------
 Raylib.InitWindow(renderers.width * 2, renderers.height * 2, "Fake Doom");
+// C#: `|` combines two flags into one value: resizable AND maximized.
 Raylib.SetWindowState(ConfigFlags.ResizableWindow | ConfigFlags.MaximizedWindow);
+// Doom ran at 35 frames per second, and all movement speeds assume that.
 Raylib.SetTargetFPS(35);
 
+// canvas = a texture on the graphics card the size of our 320×200 image.
+// pixels = our copy of that image in normal memory, one uint color per pixel.
+// Each frame: renderer fills `pixels` → copied into `canvas` → stretched to the window.
 var canvas = Raylib.LoadRenderTexture(renderers.width, renderers.height);
 var pixels = new uint[renderers.width * renderers.height];
+// C#: a function can return two values at once as a "tuple": (Vector2, float).
+// `var (position, scale) = ...` unpacks them into two variables.
 var (position, scale) = getPositionAndScale();
+// Works out how big to draw the canvas so it fills the window without stretching,
+// with dark bars on the sides or top/bottom ("letterboxing").
 (Vector2, float) getPositionAndScale() {
   float windowWidth = Raylib.GetRenderWidth();
   float windowHeight = Raylib.GetRenderHeight();
@@ -80,14 +146,25 @@ var (position, scale) = getPositionAndScale();
   }
 }
 
-bool showMap = false;
-string newMapName = "";
-string displayText = "";
+bool showMap = false;        // Tab: overhead map instead of the 3D view
+string newMapName = "";      // map name being typed with number keys
+string displayText = "";     // debug text in the top-left corner
+// pipe1/pipe2 keep render threads in step during the Space slow-motion view.
 var pipe1 = new BlockingCollection<object>();
 var pipe2 = new BlockingCollection<object>();
-var stopwatch = new Stopwatch();
+var stopwatch = new Stopwatch();   // measures how long rendering takes
 
+// ---------------------------------------------------------------------------
+// 4. The game loop — every pass is one frame. Runs until the window is closed
+//    (or Esc is pressed). `!` means "not".
+// ---------------------------------------------------------------------------
 while (!Raylib.WindowShouldClose()) {
+  // --- Read input -----------------------------------------------------------
+  // IsKeyPressed = true only on the FIRST frame a key goes down. Use it for
+  //                toggles, or holding the key would flip it 35 times a second.
+  // IsKeyDown    = true on EVERY frame the key is held. Use it for movement.
+
+  // Toggles. `x = !x` flips a bool: true → false, false → true.
   if (Raylib.IsKeyPressed(KeyboardKey.O)) {
     palette = palette == normalPalette ? overbrightPalette : normalPalette;
   }
@@ -95,18 +172,21 @@ while (!Raylib.WindowShouldClose()) {
     showMap = !showMap;
   }
   if (Raylib.IsKeyPressed(KeyboardKey.D)) {
-    input.doorsOpen = !input.doorsOpen;
+    input.doorsOpen = !input.doorsOpen;     // open every door / lower every lift
   }
   if (Raylib.IsKeyPressed(KeyboardKey.L)) {
-    input.fullbright = !input.fullbright;
+    input.fullbright = !input.fullbright;   // ignore room lighting
   }
   if (Raylib.IsKeyPressed(KeyboardKey.B)) {
-    input.noblock = !input.noblock;
+    input.noblock = !input.noblock;         // turn off the floor "block renderer" speed trick (see README)
   }
+  // One-frame presses: renderer settings.
   input.incResolution = Raylib.IsKeyPressed(KeyboardKey.PageUp);
   input.decResolution = Raylib.IsKeyPressed(KeyboardKey.PageDown);
   input.incThreads = Raylib.IsKeyPressed(KeyboardKey.Home);
   input.decThreads = Raylib.IsKeyPressed(KeyboardKey.End);
+  // Held keys: movement. `||` means "or" — arrow keys OR numpad both work.
+  // C#: KeyboardKey.Up is an "enum" value: a named constant for a key code.
   input.forward = Raylib.IsKeyDown(KeyboardKey.Up) || Raylib.IsKeyDown(KeyboardKey.Kp8);
   input.back = Raylib.IsKeyDown(KeyboardKey.Down) || Raylib.IsKeyDown(KeyboardKey.Kp2);
   input.left = Raylib.IsKeyDown(KeyboardKey.Left) || Raylib.IsKeyDown(KeyboardKey.Kp4);
@@ -117,12 +197,18 @@ while (!Raylib.WindowShouldClose()) {
   input.zoomOut = Raylib.IsKeyDown(KeyboardKey.X);
   input.creep = Raylib.IsKeyDown(KeyboardKey.LeftShift);
   input.strafe = Raylib.IsKeyDown(KeyboardKey.LeftAlt);
+  // Space: slow-motion mode that shows the frame being drawn column by column.
+  // It hands the renderer a "callback" (drawSceneCallback, below) to call
+  // after every column, so the screen updates mid-frame.
   if (Raylib.IsKeyPressed(KeyboardKey.Space) && renderers.HoldingSpaceCallback == null) {
     Raylib.SetTargetFPS(renderers.width / 4);
     renderers.FillPixels(120);
     Array.Fill(pixels, palette[120]);
     renderers.HoldingSpaceCallback = drawSceneCallback;
   }
+  // Number keys pick a map: in doom1.wad, pressing 3 loads E1M3.
+  // GetKeyPressed returns queued key presses one at a time, then 0 when empty.
+  // C#: `break` leaves the loop; `continue` skips to the next pass of the loop.
   while (true) {
     int key = Raylib.GetKeyPressed();
     if (key == 0) break;
@@ -144,6 +230,13 @@ while (!Raylib.WindowShouldClose()) {
       newMapName = "E1M" + keyNum;
     }
   }
+  // --- Update the world -------------------------------------------------------
+  // Three cases:
+  //   1. still typing a map name (or none)   → normal frame
+  //   2. finished typing but name is invalid → forget it, normal frame
+  //   3. valid new map name                  → load that map, new player
+  // A normal frame updates the map (doors, flickering lights), then the player
+  // (movement), then the renderers (resolution/thread changes).
   if (newMapName.Length < mapName.Length) {
     scene.Update(input);
     player.Update(input);
@@ -156,6 +249,8 @@ while (!Raylib.WindowShouldClose()) {
   } else {
     mapName = newMapName;
     newMapName = "";
+    // Each episode/map range has its own sky.
+    // C#: mapName[3..] is a "range": the text from index 3 to the end ("MAP12" → "12").
     if (doomVersion == 2) {
       int map = int.Parse(mapName[3..]);
       skyTexture = map <= 11 ? "SKY1" : map <= 20 ? "SKY2" : "SKY3";
@@ -166,6 +261,7 @@ while (!Raylib.WindowShouldClose()) {
     player = new Player(scene);
     renderers = new Renderers(scene, player, renderers.width, renderers.height, renderers.threads);
   }
+  // If the resolution changed, make a new canvas of the new size.
   if (renderers.width != canvas.Texture.Width) {
     Raylib.UnloadRenderTexture(canvas);
     canvas = Raylib.LoadRenderTexture(renderers.width, renderers.height);
@@ -174,15 +270,25 @@ while (!Raylib.WindowShouldClose()) {
   } else if (Raylib.IsWindowResized()) {
     (position, scale) = getPositionAndScale();
   }
+  // --- Render -----------------------------------------------------------------
   if (showMap) {
     renderers.RenderMap().CopyTo(pixels);
   } else {
+    // The screen is split into vertical strips, one per thread, drawn at the
+    // same time. Parallel.For runs strips 1..threads-1 on other CPU cores
+    // while this thread draws strip 0; task.Wait() waits for the rest to finish.
+    // C#: `() => ...` is a lambda — a small unnamed function passed as a value.
     stopwatch.Start();
     var task = Task.Run(() => Parallel.For(1, renderers.threads, renderViewport));
     renderViewport(0);
     task.Wait();   
     stopwatch.Stop();
   }
+  // Renders strip `i`, then turns its palette indexes (bytes 0–255) into real
+  // colors in `pixels`. For speed it handles two pixels per step: it reads two
+  // bytes as one ushort and writes two uint colors as one ulong.
+  // C#: MemoryMarshal.Cast views the same memory as a different number type
+  // without copying it. `>> 1` is a fast way to divide by 2.
   void renderViewport(int i) {
     var (data, viewportOffset, viewportWidth) = renderers.RenderScene(i);
     int dataIdx = 0;
@@ -197,6 +303,10 @@ while (!Raylib.WindowShouldClose()) {
       }
     }
   }
+  // Debug text in the top-left, refreshed every 10th frame so it's readable.
+  // C#: `%` is remainder, so `frameCount % 10 == 0` is true every 10 frames.
+  // $"""...""" is an interpolated raw string: multi-line text where {expr}
+  // is replaced by the value; `:N` formats a number with 2 decimals.
   if (scene.frameCount % 10 == 0) {
     displayText = $"""
       {(newMapName.Length == 0 ? mapName : newMapName)}
@@ -237,11 +347,18 @@ while (!Raylib.WindowShouldClose()) {
       """.Replace("\r", "");
     stopwatch.Reset();
   }  
+  // --- Show the finished frame --------------------------------------------------
   drawPixels();
 }
+// The loop ended (window closed): free the texture and close the window.
 Raylib.UnloadRenderTexture(canvas);
 Raylib.CloseWindow();
 
+// Space slow-motion: the renderer calls this after drawing each column (column >= 0)
+// or each floor/ceiling row (column < 0; `~column` turns it back into the row number).
+// It copies that piece into `pixels` and shows it, so you watch the frame being built.
+// With several threads, strip 0 waits for the others (pipe1) before showing the
+// screen, then releases them (pipe2) so they all move one step together.
 void drawSceneCallback(
   ReadOnlySpan<byte> data, int column, 
   int viewportOffset, int viewportWidth
@@ -275,6 +392,10 @@ void drawSceneCallback(
   for (int i = 1; i < renderers.threads; i++) pipe2.Add(null);
 };
 
+// Puts `pixels` on screen: upload it to the canvas texture, draw the canvas
+// scaled up to fill the window, then draw the debug text on top.
+// Everything Raylib draws must be between BeginDrawing() and EndDrawing().
+// This is where a HUD or weapon sprite drawn with Raylib would go.
 void drawPixels() {
   Raylib.UpdateTexture(canvas.Texture, pixels);
   Raylib.BeginDrawing();
@@ -283,12 +404,22 @@ void drawPixels() {
   Raylib.DrawText(displayText, 3, 3, 28, Color.White);
   Raylib.EndDrawing();
 }
+// What the player is pressing this frame. The game loop fills it in from the
+// keyboard; Player, Scene and Renderers read it. Keeping input in one object
+// means the rest of the code never calls Raylib directly — it just asks
+// "is input.forward true?"
+// C#: a class with only fields is just a bundle of data. `bool` = true/false.
+// `public` lets code outside this class read and write the fields.
 class InputState {
-  public bool forward, back, left, right, up, down, 
+  public bool forward, back, left, right, up, down,
     zoomIn, zoomOut, strafe, creep, doorsOpen, fullbright, noblock, 
     incResolution, decResolution, incThreads, decThreads;
 }
 
+// Adds a .ToInt() method to every double: `3.7.ToInt()` → 3 (drops the decimals).
+// C#: this is an "extension method" — the `this double value` parameter makes it
+// callable as if it were built into double. Extension methods must live in a
+// static class.
 static class DoubleExtensions {
   public static int ToInt(this double value) {
     return double.ConvertToIntegerNative<int>(value);

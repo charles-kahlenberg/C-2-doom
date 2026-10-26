@@ -1,4 +1,23 @@
+// ============================================================================
+// Scene.cs — one loaded map: its geometry, textures and "things", plus the
+// per-frame world updates (doors, flickering lights, animated textures).
+//
+// How a Doom map is built (the types are defined in Wad/Map.cs):
+//   Vertex   — a point (x, y) on the 2D map
+//   Linedef  — a wall line between two vertexes. One-sided = solid wall;
+//              two-sided = an opening between two rooms (window, step, doorway)
+//   Sidedef  — one side of a linedef: which textures it shows and which sector it faces
+//   Sector   — a room: an area with one floor height, ceiling height, light level
+//   Thing    — something placed on the map: player start, monster, item, decoration
+//   Node / Subsector / Segment — the BSP tree (see FindSectorIdx below). Doom maps
+//              are pre-split into convex pieces (subsectors) made of segments
+//              (pieces of linedefs), so the renderer can draw front-to-back fast.
+//
+// Doom maps are 2D with heights: there are no rooms on top of rooms.
+// ============================================================================
 class Scene {
+  // C#: `Vertex[]` is an array — a fixed-size list. The code refers to map
+  // pieces by their index in these arrays (e.g. linedef.startVertexIdx).
   public Vertex[] vertexes;
   public Linedef[] linedefs;
   public Sidedef[] sidedefs;
@@ -7,6 +26,9 @@ class Scene {
   public Sector[] sectors;
   public Segment[] segments;
   public Thing[] things;
+  // Images used by this map, looked up by their 8-letter name.
+  // C#: Dictionary<Key, Value> maps keys to values, like a phone book.
+  // `= []` creates it empty.
   public Dictionary<ShortString, Picture> floaters = [];
   public Dictionary<ShortString, Picture> sprites = [];
   public Dictionary<ShortString, byte[]> flatTexs = [];
@@ -16,21 +38,33 @@ class Scene {
   HashSet<TextureReference> animatedWalls = [], animatedFlats = [];
   HashSet<int> scrollingWalls = [];
   public Texture skyTexture;
+  // Lighting: colormaps[0] is full brightness ... colormaps[31] is darkest.
+  // Each one maps a palette index to a darker palette index. This is how Doom
+  // darkens things with only 256 colors.
   public byte[][] colormaps;
   public byte[] spectreColormap;
   Dictionary<int, double> doorSectors = null;
   Dictionary<int, (short origIdx, short maxIdx)> dynamicLightSectors = [];
   (int sectorIdx1, int sectorIdx2, int sidedefIdx)[] adjSectors;
-  public int frameCount;
-  public static ShortString NO_TEXTURE = "-"; 
+  public int frameCount;   // frames since the map loaded; drives animations
+  public static ShortString NO_TEXTURE = "-";
   public static ShortString SKY_TEXTURE = "F_SKY1";
+  // Sins[a] = sin(a degrees), precomputed once. Has 450 entries so that
+  // Sins[angle + 90] (= cos(angle)) works for any angle 0..359.
+  // C#: `static` means it belongs to the class itself, shared by all Scenes.
+  // That's why Player writes Scene.Sins and not scene.Sins.
   public static double[] Sins = new double[360 + 90];
+  // C#: a static constructor runs once, before Scene is first used.
   static Scene() {
     for (int ang = 0; ang < Sins.Length; ang++) {
       Sins[ang] = Math.Sin(ang * Math.PI / 180);
     }
   }
+  // Loads map `mapName` from the WAD and precomputes everything the renderer needs.
   public Scene(WadReader wad, ShortString mapName, ShortString skyTexture) {
+    // Read each map list from the WAD.
+    // C#: ReadMap<Vertex> is a "generic" method: the <Vertex> part tells one
+    // method which type to read, so it doesn't need a separate copy per type.
     vertexes = wad.ReadMap<Vertex>(mapName);
     linedefs = wad.ReadMap<Linedef>(mapName);
     sidedefs = wad.ReadMap<Sidedef>(mapName);
@@ -41,6 +75,7 @@ class Scene {
       nodes = wad.ReadMap<Node>(mapName);
       segments = wad.ReadMap<Segment>(mapName);
     } else {
+      // Newer maps store the BSP tree in an "extended" format (ZDoom); read that instead.
       (var extraVertexes, subsectors, segments, nodes) = wad.ReadExtended(mapName);
       int firstSegIdx = 0;
       for (int i = 0; i < subsectors.Length; i++) {
@@ -62,6 +97,9 @@ class Scene {
         segment.offset = Math.Sqrt(dx * dx + dy * dy);
       }
     }
+    // Build a sorted list of "sector A touches sector B through sidedef S", so
+    // doors and lights can quickly find their neighboring rooms. Each sector
+    // stores where its entries start/end in the list (adjSectorFrom/Upto).
     adjSectors = new (int, int, int)[
       linedefs.Count(ld => ld.backSidedefIdx != -1) * 2
     ];
@@ -88,6 +126,8 @@ class Scene {
       }
       sectors[adjSectors[^1].sectorIdx1].adjSectorUpto = adjSectors.Length;
     }
+    // For every segment, look up its sides/sectors once and precompute its
+    // direction (dx, dy, length 1), so the renderer doesn't redo it every frame.
     for (int i = 0; i < segments.Length; i++) {
       ref var segment = ref segments[i];
       ref var linedef = ref linedefs[segment.linedefIdx];
@@ -106,9 +146,17 @@ class Scene {
       segment.invLength = invLength;
     }
 
+    // Put each thing (monster, item...) into the BSP tree, in the smallest node
+    // or subsector that fully contains its sprite, so the renderer finds things
+    // while walking the tree. Things are stored as linked lists
+    // (firstThingIdx → nextThingIdx → ...).
+    // NOTE: things never move after this. Moving monsters will need to be
+    // removed and re-inserted here, or tracked another way.
     Dictionary<short, double> radiiByThingType = [];
     for (int i = 0; i < things.Length; i++) {
       ref var thing = ref things[i];
+      // Skip things not shown on the hardest difficulty, or only in multiplayer.
+      // C#: `0b10100` is a number written in binary; `&` keeps only those bits.
       if ((thing.flags & 0b10100) != 0b00100) continue;
       if (!ThingType.Data.TryGetValue(thing.type, out var typeData)) continue;
       thing.sectorIdx = FindSectorIdx(thing.x, thing.y);
@@ -153,6 +201,8 @@ class Scene {
         nodeIdx = childRef.childIdx;
       }
     } 
+    // Load every wall texture this map uses (plus every frame of animated ones).
+    // Line type 48 = a wall that scrolls sideways.
     for (int i = 0; i < linedefs.Length; i++) {
       ref var linedef = ref linedefs[i];
       if (linedef.lineType == 48) {
@@ -192,6 +242,8 @@ class Scene {
         }
       } while (AnimatedTextures.Walls.TryGetValue(name, out name));
     }
+    // Load floor/ceiling textures ("flats", always 64×64) and turn each room's
+    // light level (0–255) into a colormap index (31 = darkest ... 0 = brightest).
     for (int i = 0; i < sectors.Length; i++) {
       ref var sector = ref sectors[i];
       readFlatTexture(sector.ceilingTexture, i, TextureLocation.Upper);
@@ -208,6 +260,8 @@ class Scene {
       } while (AnimatedTextures.Flats.TryGetValue(name, out name));
     }
 
+    // Sector types with blinking/glowing/flickering lights. Remember each one's
+    // normal light and the brightest neighbor's light, to animate between them.
     Span<short> types = [1, 2, 3, 4, 8, 12, 13, 17];
     for (int i = 0; i < sectors.Length; i++) {
       ref var sector = ref sectors[i];
@@ -221,6 +275,7 @@ class Scene {
       dynamicLightSectors[i] = (sector.colormapIndex, maxColormapIdx);
     }
 
+    // Sky, lighting tables, and a special colormap for the see-through Spectre monster.
     this.skyTexture = wad.ReadTexture(skyTexture);
     colormaps = wad.ReadColormaps();
     wad.Cleanup();
@@ -230,6 +285,15 @@ class Scene {
     colormaps[12].CopyTo(spectreColormap, 0x200);
     colormaps[16].CopyTo(spectreColormap, 0x300);
   }
+  // Returns the index of the sector (room) containing point (x, y).
+  // The BSP tree splits the map in two with a line at every node. Starting at
+  // the root (the last node), check which side of the node's line the point is
+  // on and go that way, until reaching a subsector (a leaf). Its first segment
+  // says which sector it's in. Takes ~log2(nodes) steps instead of checking
+  // every room.
+  // The `(x - node.x) * node.dy - (y - node.y) * node.dx` part is a 2D cross
+  // product: its sign says which side of the line the point is on.
+  // You'll use the same trick for wall collision.
   public int FindSectorIdx(double x, double y) {
     int childIdx = nodes.Length - 1;
     while (true) {
@@ -242,7 +306,13 @@ class Scene {
     int segmentIdx = subsectors[childIdx].firstSegIdx;
     return segments[segmentIdx].frontSectorIdx;
   }  
+  // Called once per frame: doors (the D key), light effects, scrolling walls
+  // and animated textures.
   public void Update(InputState input) {
+    // Doors: a closed door is a sector whose floor == ceiling. D opens all of
+    // them at once (and lowers lifts); pressing D again puts them back.
+    // doorSectors remembers each changed sector's original height.
+    // Real doors that open when you walk up and press "use" will replace this.
     frameCount++; 
     if (doorSectors != null && !input.doorsOpen) {
       foreach (var (liftIdx, initialHeight) in doorSectors) {
@@ -287,6 +357,8 @@ class Scene {
         }
       }
     }
+    // Light effects, by sector type: 1 = random blink, 8 = smooth glow,
+    // 17 = flicker, the rest = regular strobe. They all just pick a colormap index.
     foreach (var (sectorIdx, (origColormapIdx, maxColormapIdx)) in dynamicLightSectors) {
       ref var sector = ref sectors[sectorIdx];
       if (sector.type == 1) {
@@ -320,6 +392,7 @@ class Scene {
     foreach (int sidedefIdx in scrollingWalls) {
       sidedefs[sidedefIdx].xOffset += 1;
     }
+    // Every 12 frames, advance animated textures (water, lava, slime) to their next frame.
     if (frameCount % 12 == 0) {
       foreach (var (sectorIdx, location) in animatedFlats) {
         ref var sector = ref sectors[sectorIdx];

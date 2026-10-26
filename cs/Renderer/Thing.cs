@@ -1,3 +1,12 @@
+// ============================================================================
+// Renderer/Thing.cs — drawing sprites (monsters, items, decorations).
+// While walking the BSP tree, AppendThingsToRenderList collects the visible things
+// with their distance. Afterwards they're sorted and drawn FARTHEST first, each
+// column clipped against the walls in front of it (the zbuffer), interleaved with
+// floaters so see-through walls and sprites overlap correctly.
+// Things have up to 8 rotations: which picture is shown depends on the angle
+// between the thing and the player.
+// ============================================================================
 partial class Renderer {
   void RenderThingsAndFloaters() {
     counts.things = thingsToRender.Count;

@@ -1,3 +1,21 @@
+// ============================================================================
+// Renderer/Main.cs — a Renderer draws one vertical strip of the 3D view into
+// `pixels` (palette indexes 0-255, NOT colors; Program.cs converts them).
+// C#: `partial class` means the Renderer class is split across every file in
+// Renderer/. This file has the fields, setup, and RenderScene(), the per-frame entry point.
+//
+// One frame, in order:
+//   1. Reset()            — clear the "which pixels are already drawn" tracking
+//   2. RenderNode(root)   — walk the BSP tree nearest-first (Node.cs). For each
+//                           visible wall, draw it (Segment.cs) and collect the floor/
+//                           ceiling rows next to it (Flat.cs, Block.cs).
+//   3. Flush floors/ceilings
+//   4. RenderThingsAndFloaters — sprites and see-through walls, farthest first,
+//                           clipped behind nearer walls (Thing.cs, Floater.cs).
+// Because walls are drawn nearest-first, every screen column is filled exactly once.
+// `mask` is a bit per column that remembers which columns are full.
+// The math is explained in the README.
+// ============================================================================
 partial class Renderer {
   Scene scene;
   Player player;

@@ -2,6 +2,11 @@
 
 Independent-study Doom clone in C#. Based on [kfdf/fake-doom](https://github.com/kfdf/fake-doom) (MIT, see LICENSE).
 
+**AI assistance:** The explanatory comments in `cs/` (the `C#:` notes, section comments and
+file headers) were written with Claude (Anthropic's AI assistant) as a study aid. `ROADMAP.md`
+and the files in `art/palette/` were also drafted with Claude. The game code is written by the
+project authors.
+
 ---
 
 # Fake Doom

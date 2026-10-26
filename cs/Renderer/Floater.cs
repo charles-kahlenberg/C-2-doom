@@ -1,3 +1,9 @@
+// ============================================================================
+// Renderer/Floater.cs — "floaters": middle textures on two-sided lines (grates,
+// fences, see-through bars). They have holes, so they have to be drawn after
+// everything behind them, back to front, like sprites. FloaterRenderer draws one
+// gradually so sprites can be slotted in between its columns (see Thing.cs).
+// ============================================================================
 partial class Renderer {
   Stack<FloaterRenderer> floaterPool = [];
   FloaterRenderer acquireFloaterRenderer(in Segment segment, in EdgesProj edgesProj) {

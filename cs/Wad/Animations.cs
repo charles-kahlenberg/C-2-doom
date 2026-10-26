@@ -1,3 +1,11 @@
+// ============================================================================
+// Wad/Animations.cs — lookup tables.
+//   AnimatedTextures — which wall/floor textures cycle through frames (water,
+//                      lava, slime...). Each name maps to the next frame's name.
+//   ThingType        — for every thing type number: its sprite names, how many
+//                      rotations it has, and flags like hanging from the ceiling.
+//                      New monsters and items for our game get added here.
+// ============================================================================
 static class AnimatedTextures {
   static Dictionary<ShortString, ShortString> CreateDict(params (string name, string frames)[] pairs) {
     return (

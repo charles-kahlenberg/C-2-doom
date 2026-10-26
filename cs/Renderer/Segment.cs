@@ -1,3 +1,11 @@
+// ============================================================================
+// Renderer/Segment.cs — drawing walls, one screen column at a time.
+//   RenderWall   — a solid (one-sided) wall: fills the column and marks it full.
+//   RenderPortal — a two-sided line (a window or step between rooms): draws only the
+//                  upper/lower wall pieces and narrows what's still visible in that
+//                  column (clippingRanges), so the room behind shows through the gap.
+//   DrawWallColumn / DrawSkyColumn — the inner loops that copy texture pixels.
+// ============================================================================
 partial class Renderer {
   void DrawSkyColumn(short column, short from, short upto) {
     int idx = from * viewportWidth + column;

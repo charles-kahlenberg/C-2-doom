@@ -1,3 +1,11 @@
+// ============================================================================
+// Map.cs — MapRenderer: draws the overhead 2D map you see with Tab.
+// Draws grid lines every 1024 units, walls (solid = darker, two-sided = lighter)
+// and the player as a dot with a line showing which way they face. It writes colors
+// straight into a uint array, the same `pixels` format Program.cs puts on screen.
+// MapWorldToCanvasX/Y convert map units to pixel positions. (Screen y grows DOWN,
+// map y grows UP, which is why Y is flipped.)
+// ============================================================================
 class MapRenderer {
   Scene scene;
   Player player;

@@ -1,3 +1,13 @@
+// ============================================================================
+// Wad/Reader.cs — WadReader reads things out of a WAD file.
+// A WAD is a big file with a directory of named "lumps" (chunks): map data
+// (VERTEXES, LINEDEFS...), images, the palette (PLAYPAL), lighting tables (COLORMAP).
+// Images live between marker lumps: sprites between S_START/S_END, flats between
+// F_START/F_END, wall patches between P_START/P_END.
+// Wall textures are assembled from several "patches" listed in TEXTURE1/TEXTURE2.
+// If a lump isn't found, the `fallback` WAD underneath is asked (that's how PWADs
+// override only the parts they change).
+// ============================================================================
 using System.IO;
 
 class WadReader {

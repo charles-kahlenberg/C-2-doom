@@ -1,3 +1,10 @@
+// ============================================================================
+// Renderer/Flat.cs — floors and ceilings ("flats": 64x64 textures).
+// Walls are drawn as vertical columns, but floors are drawn as horizontal rows,
+// because along a row the floor is all at the same distance, so one row is a
+// cheap straight walk across the texture. FlatRenderer collects the rows next to
+// each wall as walls are drawn; DrawFlatRow draws one row.
+// ============================================================================
 partial class Renderer {
   void DrawFlatRow(
     short row, short from, short upto, 

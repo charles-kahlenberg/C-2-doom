@@ -1,3 +1,11 @@
+// ============================================================================
+// Renderer/Node.cs — walking the BSP tree. RenderNode visits the side of each node's
+// line that the player is on first (that side is nearer), so walls come out
+// front-to-back. Whole branches are skipped when their bounding box is off-screen
+// or behind walls that are already drawn (IsNodeChildVisible).
+// ProjectLineSegmentEdges turns a wall's two map points into screen columns plus
+// distances, using dot products with the player's line of sight.
+// ============================================================================
 partial class Renderer {
   record struct EdgesProj(short col1, short col2, double dist1, double dist2);
   EdgesProj ProjectLineSegmentEdges(double x1, double y1, double x2, double y2) {

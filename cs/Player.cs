@@ -1,34 +1,78 @@
+// ============================================================================
+// Player.cs — where the player is, which way they face, and how input moves them.
+// Program.cs calls Update() once per frame (35 times a second).
+//
+// Map coordinates are Doom "map units": x grows east, y grows north
+// (like a math graph, NOT like screen pixels where y grows downward).
+// A wall texture pixel is about 1 unit; the player's eyes are 41 units up.
+// ============================================================================
 class Player {
+  // The map the player is in. Needed to look up which room (sector) they're standing in.
+  // C#: no "public" means private — only code inside Player can use this field.
   Scene scene;
+
+  // x, y      — position on the map
+  // height    — eye height (floor height + 41), recalculated every frame
+  // losDx/Dy  — "line of sight": an arrow of length 1 pointing where the player faces.
+  //             facing east = (1, 0), north = (0, 1), west = (-1, 0), south = (0, -1)
+  // vertAngle — looking up/down, from -1 (down) to 1 (up)
+  // fov       — zoom: smaller = zoomed in, bigger = wider view
+  // C#: "double" = a number with decimals. Several fields can share one declaration.
   public double x, y, height, losDx, losDy, vertAngle, fov;
+
+  // angle     — which way the player faces in whole degrees: 0 = east, 90 = north,
+  //             180 = west, 270 = south (counter-clockwise, like in math class)
+  // sectorIdx — index of the sector (room) the player is standing in
+  // C#: "int" = a whole number, no decimals.
   public int angle, sectorIdx;
+
+  // C#: a constructor — runs once when `new Player(scene)` is called.
+  // It has the same name as the class and no return type.
   public Player(Scene scene) {
+    // C#: `this.scene` is the field; plain `scene` is the parameter with the same name.
     this.scene = scene;
+    // Every Doom map has a "thing" of type 1: the player 1 start position.
+    // C#: `thing => thing.type == 1` is a lambda — a tiny unnamed function that
+    // FindLast calls on each thing until one returns true.
     var thing = Array.FindLast(scene.things, thing => thing.type == 1);
     x = thing.x;
     y = thing.y;
     angle = thing.angle;
     fov = 2;
   }
+
+  // Called once per frame with the keys that are currently held.
   public void Update(InputState input) {
+    // --- Step A: forward / back -------------------------------------------
+    // dx, dy = which direction to move this frame. Start at "not moving".
     double dx = 0, dy = 0;
     if (input.forward) {
+      // Moving forward = moving along the line of sight.
       dx += losDx;
       dy += losDy;
     } else if (input.back) {
       dx -= losDx;
       dy -= losDy;
     }
+
+    // --- Step B: turn, or strafe if Alt is held ---------------------------
     if (input.right) {
       if (input.strafe) {
+        // Rotating an arrow (a, b) by 90° clockwise gives (b, -a).
+        // So (losDy, -losDx) points to the player's right.
         dx += losDy;
         dy -= losDx;
       } else {
+        // Turning right = angle goes DOWN (angles go counter-clockwise).
+        // C#: `cond ? a : b` is the ternary operator: "if cond then a else b".
+        // So: turn 1° per frame while holding Shift, otherwise 7°.
         angle -= input.creep ? 1 : 7;
+        // Keep angle in 0..359 so it can be used as an index into Scene.Sins.
         if (angle < 0) angle += 360;
       }
     } else if (input.left) {
       if (input.strafe) {
+        // (-losDy, losDx) is the line of sight rotated 90° counter-clockwise = left.
         dx -= losDy;
         dy += losDx;
       } else {
@@ -36,20 +80,32 @@ class Player {
         if (angle >= 360) angle -= 360;
       }
     }
+
+    // --- Step C: actually move ----------------------------------------------
+    // C#: `!=` means "not equal", `||` means "or".
     if (dx != 0 || dy != 0) {
+      // Forward + strafe gives a diagonal arrow about 1.41 long, which would
+      // move you 41% faster. Dividing by the length "normalizes" it back to 1,
+      // so speed is the same in every direction.
       double len = Math.Sqrt(dx * dx + dy * dy);
-      double speed = input.creep ? 2 : 15;
+      double speed = input.creep ? 2 : 15;   // map units per frame
+      // NOTE: nothing here checks for walls yet — this is where collision goes.
       x += dx / len * speed;
       y += dy / len * speed;
     }
+
+    // --- Look up / down (Q / A) ---------------------------------------------
     if (input.up) {
       vertAngle += input.creep ? 0.01 : 0.07;
-      if (vertAngle > 1) vertAngle = 1;
+      if (vertAngle > 1) vertAngle = 1;     // clamp so you can't look too far
     }
     if (input.down) {
       vertAngle -= input.creep ? 0.01 : 0.07;
       if (vertAngle < -1) vertAngle = -1;
     }
+
+    // --- Zoom (Z / X) -------------------------------------------------------
+    // C#: `fov /= 1.06` is short for `fov = fov / 1.06`.
     if (input.zoomIn) {
       fov /= input.creep ? 1.01 : 1.06;
       if (fov < 0.1) fov = 0.1;
@@ -59,10 +115,18 @@ class Player {
       if (fov > 10) fov = 10;
     }
 
+    // --- Step D: bookkeeping for the renderer -------------------------------
+    // Recompute the line-of-sight arrow from the angle.
+    // Scene.Sins is a precomputed table: Sins[a] = sin(a degrees).
+    // sin(a + 90°) == cos(a), so one table gives both: (cos, sin) = facing arrow.
     losDx = Scene.Sins[angle + 90];
     losDy = Scene.Sins[angle];
+    // Which room are we in now? (Walks the map's BSP tree — see Scene.FindSectorIdx.)
     sectorIdx = scene.FindSectorIdx(x, y);
+    // C#: `ref` gives direct access to the array element instead of a copy.
     ref var sector = ref scene.sectors[sectorIdx];
+    // Eyes sit 41 units above the floor, but never above the ceiling.
+    // This is why you walk up stairs automatically.
     height = Math.Min(sector.floorHeight + 41, sector.ceilingHeight - 1);
   }
 }

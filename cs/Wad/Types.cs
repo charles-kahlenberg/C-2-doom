@@ -1,3 +1,14 @@
+// ============================================================================
+// Wad/Types.cs — small helper types for reading WADs.
+//   ShortString    — an 8-character lump name packed into one 64-bit number, so
+//                    names compare and hash fast. C#: `implicit operator` lets you
+//                    write `ShortString s = "E1M1";` and it converts automatically.
+//   DirectoryEntry — one entry in the WAD's directory: where a lump is and its name.
+//   Lump           — the bytes of one lump plus a read position. ReadShort/ReadInt
+//                    read the next number and move forward.
+//   Picture        — a Doom image (sprite or patch), stored column by column as
+//                    "posts": vertical runs of pixels with transparent gaps between.
+// ============================================================================
 using System.Buffers;
 using System.IO;
 
