@@ -118,9 +118,26 @@ class Player {
       // so speed is the same in every direction.
       double len = Math.Sqrt(dx * dx + dy * dy);
       double speed = input.creep ? 2 : 15;   // map units per frame
-      // NOTE: nothing here checks for walls yet — this is where collision goes.
-      x += dx / len * speed;
-      y += dy / len * speed;
+      // Work out where we'd end up, but don't move yet.
+      // C#: these are local variables — they only exist inside this `if` block.
+      double newX = x + dx / len * speed;
+      double newY = y + dy / len * speed;
+
+      // Wall collision: try the full move, then just its x part, then just its
+      // y part. The first one that isn't blocked wins; if none are, stay put.
+      // Trying x and y separately is what makes you slide along a wall you
+      // walk into at an angle, instead of stopping dead.
+      // C#: `!` means "not", so `!Blocked(...)` reads "is not blocked".
+      if (!Blocked(x, y, newX, newY)) {
+        x = newX;
+        y = newY;
+      } else if (!Blocked(x, y, newX, y)) {
+        x = newX;
+        // y does not change
+      } else if (!Blocked(x, y, x, newY)) {
+        // x does not change
+        y = newY;
+      }
     }
 
     // --- Look up / down (R / F) ---------------------------------------------
@@ -160,5 +177,70 @@ class Player {
     // Eyes sit 41 units above the floor, but never above the ceiling.
     // This is why you walk up stairs automatically.
     height = Math.Min(sector.floorHeight + 41, sector.ceilingHeight - 1);
+  }
+
+  // true if walking from (x1, y1) to (x2, y2) would go through a wall.
+  // C#: `bool` before the name is the return type: this method answers true/false.
+  // No `public`, so only Player can call it.
+  bool Blocked(double x1, double y1, double x2, double y2) {
+    // C#: foreach runs the block once for every item in the array.
+    foreach (var line in scene.linedefs) {
+      // 1. skip two-sided lines for now (backSidedefIdx is -1 when there's no back side)
+      if (line.backSidedefIdx != -1) continue;
+
+      // 2. the wall's two ends
+      var a = scene.vertexes[line.startVertexIdx];
+      var b = scene.vertexes[line.endVertexIdx];
+
+      // 3. does the move (x1,y1)→(x2,y2) cross the wall a→b?
+      //    Check 1: which side of the wall are the start and end of the move on?
+      double s1 = Side(a.x, a.y, b.x, b.y, x1, y1);   // where we are now
+      double s2 = Side(a.x, a.y, b.x, b.y, x2, y2);   // where we want to go
+      //    Check 2: which side of the move are the wall's two ends on?
+      //    (Side treats a line as endless, so this makes sure we cross the
+      //    real wall between a and b, not just its imaginary extension.)
+      double s3 = Side(x1, y1, x2, y2, a.x, a.y);     // wall end a
+      double s4 = Side(x1, y1, x2, y2, b.x, b.y);     // wall end b
+
+      // Opposite sides ⇔ one value is + and the other −, so their product is −.
+      // Both checks must say "opposite" for the move to go through the wall.
+      // C#: `&&` means "and".
+      if (s1 * s2 < 0 && s3 * s4 < 0) {
+        return true;   // found a wall in the way — no need to check the rest
+      }
+    }
+    return false;   // checked every wall, none in the way
+  }
+  
+  // Side: which side of the line a→b is the point p on?
+  //   positive → p is on the LEFT  of the line (standing at a, looking toward b)
+  //   negative → p is on the RIGHT
+  //   0        → p is exactly ON the line
+  //
+  // How it works — two arrows that both start at a:
+  //   line arrow:  a → b   = (bx - ax, by - ay)   which way the line points
+  //   point arrow: a → p   = (px - ax, py - ay)   which way p is from a
+  // The formula `lineX * pointY - lineY * pointX` is the 2D "cross product".
+  // It measures how far you have to turn left to get from the line arrow
+  // to the point arrow. Turn left = positive, turn right = negative,
+  // no turn (p lies straight along the line) = 0.
+  //
+  // Worked example: a = (0, 0), b = (10, 0), so the line points east.
+  //
+  //            p = (5, 3)                 10 * 3  - 0 * 5 =  30  → left
+  //   a ━━━━━━━━━━━━━━━━━━━ b  → east
+  //            p = (5, -3)                10 * -3 - 0 * 5 = -30  → right
+  //
+  //   p = (20, 0)  → 10 * 0 - 0 * 20 = 0  → on the line
+  //
+  // Notice that last one: (20, 0) is past b, yet it still counts as "on the
+  // line". Side treats the line as going on forever in both directions,
+  // past a and past b. That's why Blocked needs a second check — to make
+  // sure the move passes between a and b, not just across the endless line.
+  //
+  // The size of the number doesn't matter here (it's twice the area of the
+  // triangle a, b, p). Blocked only looks at whether it's +, − or 0.
+  double Side(double ax, double ay, double bx, double by, double px, double py) {
+    return (bx - ax) * (py - ay) - (by - ay) * (px - ax);
   }
 }

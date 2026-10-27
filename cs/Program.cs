@@ -281,7 +281,7 @@ while (!Raylib.WindowShouldClose()) {
   } else if (Raylib.IsWindowResized()) {
     (position, scale) = getPositionAndScale();
   }
-  // --- Render -----------------------------------------------------------------
+  // --- Render ----------------------------------------------------------------
   if (showMap) {
     renderers.RenderMap().CopyTo(pixels);
   } else {

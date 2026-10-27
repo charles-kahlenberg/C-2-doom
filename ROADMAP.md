@@ -93,7 +93,7 @@ The engine (from kfdf/fake-doom) is a renderer and nothing else. It draws Doom m
 game yet:
 
 - **Has:** BSP rendering, sprites, WAD/PWAD loading, map switching, WASD + mouse look.
-- **Missing:** wall collision, a weapon sprite on screen, HUD, shooting,
+- **Missing:** wall collision (solid walls done; steps, doors and a player radius still to do), a weapon sprite on screen, HUD, shooting,
   projectiles, enemy AI, health/damage, pickups, level exits, death/restart, meta-progression
   saves, sound.
 
