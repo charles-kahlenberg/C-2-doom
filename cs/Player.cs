@@ -30,6 +30,12 @@ class Player {
   //             being rounded away to 0.
   public double angle;
 
+  // The player's "body": how close (in map units) they can get to a wall.
+  // Without it your eyes could touch the wall, and the renderer can't draw
+  // a wall that's right on the camera, so you'd see through it. Doom uses 16.
+  // C#: `const` = a value fixed when the program is compiled; it can never change.
+  const double radius = 16;
+
   // C#: a constructor — runs once when `new Player(scene)` is called.
   // It has the same name as the class and no return type.
   public Player(Scene scene) {
@@ -118,26 +124,11 @@ class Player {
       // so speed is the same in every direction.
       double len = Math.Sqrt(dx * dx + dy * dy);
       double speed = input.creep ? 2 : 15;   // map units per frame
-      // Work out where we'd end up, but don't move yet.
-      // C#: these are local variables — they only exist inside this `if` block.
-      double newX = x + dx / len * speed;
-      double newY = y + dy / len * speed;
-
-      // Wall collision: try the full move, then just its x part, then just its
-      // y part. The first one that isn't blocked wins; if none are, stay put.
-      // Trying x and y separately is what makes you slide along a wall you
-      // walk into at an angle, instead of stopping dead.
-      // C#: `!` means "not", so `!Blocked(...)` reads "is not blocked".
-      if (!Blocked(x, y, newX, newY)) {
-        x = newX;
-        y = newY;
-      } else if (!Blocked(x, y, newX, y)) {
-        x = newX;
-        // y does not change
-      } else if (!Blocked(x, y, x, newY)) {
-        // x does not change
-        y = newY;
-      }
+      // Move first, even if that puts us a little inside a wall's radius...
+      x += dx / len * speed;
+      y += dy / len * speed;
+      // ...then shove ourselves back out. See PushOutOfWalls below.
+      PushOutOfWalls();
     }
 
     // --- Look up / down (R / F) ---------------------------------------------
@@ -179,10 +170,25 @@ class Player {
     height = Math.Min(sector.floorHeight + 41, sector.ceilingHeight - 1);
   }
 
-  // true if walking from (x1, y1) to (x2, y2) would go through a wall.
-  // C#: `bool` before the name is the return type: this method answers true/false.
-  // No `public`, so only Player can call it.
-  bool Blocked(double x1, double y1, double x2, double y2) {
+  // Wall collision. For every solid wall we're closer to than `radius`, push
+  // the player straight away from the wall until they're exactly `radius` away.
+  //
+  //   before:   p (only 10 from the wall)       after:   p (16 from the wall)
+  //             ┊                                        ┊
+  //   a ━━━━━━━━•━━━━━ b                        a ━━━━━━━•━━━━━━ b
+  //
+  // Why this slides along walls: the push only undoes the part of your move
+  // that went INTO the wall. The part that went ALONG the wall is left over,
+  // so you glide along it at any angle, and you always stop exactly `radius` away.
+  //
+  // Can a move skip right through a wall? No: a move is at most 15 units, and
+  // you start every frame at least 16 from every wall, so you can't reach the
+  // other side in one frame.
+  // ponytail: one pass over the walls; in a sharp (< 90°) corner one push can
+  // nudge you into the other wall for a frame. Loop twice if that ever shows.
+  // ponytail: if speed ever goes above radius, fast moves could skip walls; add a crossing test then.
+  // C#: `void` = this method doesn't return anything. No `public`, so only Player can call it.
+  void PushOutOfWalls() {
     // C#: foreach runs the block once for every item in the array.
     foreach (var line in scene.linedefs) {
       // 1. skip two-sided lines for now (backSidedefIdx is -1 when there's no back side)
@@ -192,55 +198,44 @@ class Player {
       var a = scene.vertexes[line.startVertexIdx];
       var b = scene.vertexes[line.endVertexIdx];
 
-      // 3. does the move (x1,y1)→(x2,y2) cross the wall a→b?
-      //    Check 1: which side of the wall are the start and end of the move on?
-      double s1 = Side(a.x, a.y, b.x, b.y, x1, y1);   // where we are now
-      double s2 = Side(a.x, a.y, b.x, b.y, x2, y2);   // where we want to go
-      //    Check 2: which side of the move are the wall's two ends on?
-      //    (Side treats a line as endless, so this makes sure we cross the
-      //    real wall between a and b, not just its imaginary extension.)
-      double s3 = Side(x1, y1, x2, y2, a.x, a.y);     // wall end a
-      double s4 = Side(x1, y1, x2, y2, b.x, b.y);     // wall end b
+      // 3. the spot on the wall closest to us, and the arrow from there to us
+      // C#: this unpacks the two numbers ClosestPointOnWall returns into two variables.
+      var (closestX, closestY) = ClosestPointOnWall(a.x, a.y, b.x, b.y, x, y);
+      double awayX = x - closestX, awayY = y - closestY;
+      double dist = Math.Sqrt(awayX * awayX + awayY * awayY);
 
-      // Opposite sides ⇔ one value is + and the other −, so their product is −.
-      // Both checks must say "opposite" for the move to go through the wall.
+      // 4. too close? Move along that arrow by however much we're short.
+      //    awayX / dist makes it length 1; times (radius - dist) makes it the
+      //    exact length that puts us back at `radius`.
+      //    (dist > 0 just avoids dividing by zero if we're exactly on the wall.)
       // C#: `&&` means "and".
-      if (s1 * s2 < 0 && s3 * s4 < 0) {
-        return true;   // found a wall in the way — no need to check the rest
+      if (dist < radius && dist > 0) {
+        x += awayX / dist * (radius - dist);
+        y += awayY / dist * (radius - dist);
       }
     }
-    return false;   // checked every wall, none in the way
   }
-  
-  // Side: which side of the line a→b is the point p on?
-  //   positive → p is on the LEFT  of the line (standing at a, looking toward b)
-  //   negative → p is on the RIGHT
-  //   0        → p is exactly ON the line
+
+  // ClosestPointOnWall: which spot on the wall a→b is closest to point p?
   //
-  // How it works — two arrows that both start at a:
-  //   line arrow:  a → b   = (bx - ax, by - ay)   which way the line points
-  //   point arrow: a → p   = (px - ax, py - ay)   which way p is from a
-  // The formula `lineX * pointY - lineY * pointX` is the 2D "cross product".
-  // It measures how far you have to turn left to get from the line arrow
-  // to the point arrow. Turn left = positive, turn right = negative,
-  // no turn (p lies straight along the line) = 0.
+  //        p
+  //        ┊
+  //   a ━━━•━━━━━━━━━ b
+  //     closest point
   //
-  // Worked example: a = (0, 0), b = (10, 0), so the line points east.
-  //
-  //            p = (5, 3)                 10 * 3  - 0 * 5 =  30  → left
-  //   a ━━━━━━━━━━━━━━━━━━━ b  → east
-  //            p = (5, -3)                10 * -3 - 0 * 5 = -30  → right
-  //
-  //   p = (20, 0)  → 10 * 0 - 0 * 20 = 0  → on the line
-  //
-  // Notice that last one: (20, 0) is past b, yet it still counts as "on the
-  // line". Side treats the line as going on forever in both directions,
-  // past a and past b. That's why Blocked needs a second check — to make
-  // sure the move passes between a and b, not just across the endless line.
-  //
-  // The size of the number doesn't matter here (it's twice the area of the
-  // triangle a, b, p). Blocked only looks at whether it's +, − or 0.
-  double Side(double ax, double ay, double bx, double by, double px, double py) {
-    return (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+  // If p is past an end of the wall, the closest spot is that end itself,
+  // so walls act as if they have round ends: no snagging on corners.
+  // C#: `(double, double)` as the return type means it returns two numbers at
+  // once (a "tuple"), written as `return (theX, theY);`.
+  (double, double) ClosestPointOnWall(double ax, double ay, double bx, double by, double px, double py) {
+    double wallX = bx - ax, wallY = by - ay;   // arrow along the wall, from a to b
+    // t = how far along the wall the closest point is: 0 = at a, 1 = at b,
+    // 0.5 = halfway. (This is the "dot product" of a→p with the wall arrow,
+    // divided by the wall's length squared.)
+    double t = ((px - ax) * wallX + (py - ay) * wallY) / (wallX * wallX + wallY * wallY);
+    // Past an end, t goes below 0 or above 1; clamp it back onto the wall.
+    t = Math.Clamp(t, 0, 1);
+    // Start at a and walk t of the way along the wall.
+    return (ax + t * wallX, ay + t * wallY);
   }
 }

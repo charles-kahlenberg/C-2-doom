@@ -5,7 +5,8 @@ Independent-study Doom clone in C#. Based on [kfdf/fake-doom](https://github.com
 **AI assistance:** The explanatory comments in `cs/` (the `C#:` notes, section comments and
 file headers) were written with Claude (Anthropic's AI assistant) as a study aid. `ROADMAP.md`
 and the files in `art/palette/` were also drafted with Claude. The game code is written by the
-project authors.
+project authors, except the wall-collision code in `cs/Player.cs` (`PushOutOfWalls` and
+`ClosestPointOnWall`), which Claude wrote at Charles's request.
 
 **Controls:** WASD to move (A/D strafe), mouse to look around. Left Shift for slow movement.
 The original Fake Doom keys below still work too.
