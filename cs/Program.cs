@@ -115,6 +115,9 @@ var renderers = new Renderers(scene, player, 320, 200, 1);
 // 3. Open the window (Raylib handles the window, keyboard, mouse and drawing)
 // ---------------------------------------------------------------------------
 Raylib.InitWindow(renderers.width * 2, renderers.height * 2, "Fake Doom");
+// Hide the mouse pointer and lock it to the window, so it can move forever
+// (for mouse look) without hitting the edge of the screen.
+Raylib.DisableCursor();
 // C#: `|` combines two flags into one value: resizable AND maximized.
 Raylib.SetWindowState(ConfigFlags.ResizableWindow | ConfigFlags.MaximizedWindow);
 // Doom ran at 35 frames per second, and all movement speeds assume that.
@@ -199,6 +202,12 @@ while (!Raylib.WindowShouldClose()) {
   input.strafe = Raylib.IsKeyDown(KeyboardKey.LeftAlt);
   input.strafeLeft = Raylib.IsKeyDown(KeyboardKey.A);
   input.strafeRight = Raylib.IsKeyDown(KeyboardKey.D);
+  // Mouse look: how far the mouse moved since last frame, in pixels.
+  // C#: GetMouseDelta returns a Vector2, a small struct with .X and .Y.
+  // Read it once into a variable, then copy out both parts.
+  var mouseDelta = Raylib.GetMouseDelta();
+  input.mouseDx = mouseDelta.X;
+  input.mouseDy = mouseDelta.Y;
   // Space: slow-motion mode that shows the frame being drawn column by column.
   // It hands the renderer a "callback" (drawSceneCallback, below) to call
   // after every column, so the screen updates mid-frame.
@@ -343,7 +352,7 @@ while (!Raylib.WindowShouldClose()) {
       
       y: {player.y:N}
 
-      angle: {player.angle}
+      angle: {player.angle:N}
       
       {(input.noblock ? "blocks off" : "")}
       """.Replace("\r", "");
@@ -416,6 +425,10 @@ class InputState {
   public bool forward, back, left, right, up, down,
     zoomIn, zoomOut, strafe, creep, doorsOpen, fullbright, noblock, 
     incResolution, decResolution, incThreads, decThreads, strafeLeft, strafeRight;
+
+  // Mouse movement this frame, in pixels (right = +X, down = +Y).
+  // C#: `float` is a smaller, less precise `double`; Raylib uses floats.
+  public float mouseDx, mouseDy;
 }
 
 // Adds a .ToInt() method to every double: `3.7.ToInt()` → 3 (drops the decimals).

@@ -20,11 +20,15 @@ class Player {
   // C#: "double" = a number with decimals. Several fields can share one declaration.
   public double x, y, height, losDx, losDy, vertAngle, fov;
 
-  // angle     — which way the player faces in whole degrees: 0 = east, 90 = north,
-  //             180 = west, 270 = south (counter-clockwise, like in math class)
   // sectorIdx — index of the sector (room) the player is standing in
   // C#: "int" = a whole number, no decimals.
-  public int angle, sectorIdx;
+  public int sectorIdx;
+
+  // angle     — which way the player faces in degrees, kept in 0..360: 0 = east, 90 = north,
+  //             180 = west, 270 = south (counter-clockwise, like in math class).
+  //             A double (not an int) so small mouse movements add up instead of
+  //             being rounded away to 0.
+  public double angle;
 
   // C#: a constructor — runs once when `new Player(scene)` is called.
   // It has the same name as the class and no return type.
@@ -67,7 +71,7 @@ class Player {
         // C#: `cond ? a : b` is the ternary operator: "if cond then a else b".
         // So: turn 1° per frame while holding Shift, otherwise 7°.
         angle -= input.creep ? 1 : 7;
-        // Keep angle in 0..359 so it can be used as an index into Scene.Sins.
+        // Keep angle in 0..360 so it never grows without limit.
         if (angle < 0) angle += 360;
       }
     } else if (input.left) {
@@ -90,6 +94,22 @@ class Player {
       dy += losDx;
     }
     
+    // --- Step B3: turn horizontally with the mouse ---------------------------
+    // mouseDx = how many pixels the mouse moved right this frame; 0.2 is the
+    // sensitivity (degrees per pixel). Mouse right → angle goes down → turn right.
+    angle -= (input.mouseDx * 0.2);
+    // Wrap back into 0..360. C#: `%` is the remainder, and it works on doubles too.
+    // A negative number's remainder is negative (-10 % 360 == -10), so adding
+    // 360 and taking the remainder again makes it positive.
+    angle = (angle % 360 + 360) % 360;
+
+    // --- Step B4: turn vertically with the mouse -----------------------------
+    // Screen Y grows downward, so moving the mouse up gives a negative mouseDy.
+    // Subtracting flips it: mouse up → vertAngle goes up → you look up.
+    vertAngle -= input.mouseDy * 0.005;
+    // C#: Math.Clamp(value, min, max) keeps value inside min..max.
+    vertAngle = Math.Clamp(vertAngle, -1, 1);
+    
     // --- Step C: actually move ----------------------------------------------
     // C#: `!=` means "not equal", `||` means "or".
     if (dx != 0 || dy != 0) {
@@ -103,7 +123,7 @@ class Player {
       y += dy / len * speed;
     }
 
-    // --- Look up / down (Q / A) ---------------------------------------------
+    // --- Look up / down (R / F) ---------------------------------------------
     if (input.up) {
       vertAngle += input.creep ? 0.01 : 0.07;
       if (vertAngle > 1) vertAngle = 1;     // clamp so you can't look too far
@@ -126,10 +146,13 @@ class Player {
 
     // --- Step D: bookkeeping for the renderer -------------------------------
     // Recompute the line-of-sight arrow from the angle.
-    // Scene.Sins is a precomputed table: Sins[a] = sin(a degrees).
-    // sin(a + 90°) == cos(a), so one table gives both: (cos, sin) = facing arrow.
-    losDx = Scene.Sins[angle + 90];
-    losDy = Scene.Sins[angle];
+    // (cos, sin) of the angle is the facing arrow: cos(0°) = 1, sin(0°) = 0 → east.
+    // C#: Math.Cos / Math.Sin work in radians, not degrees. A full circle is
+    // 360° = 2π radians, so multiplying by π/180 converts degrees to radians.
+    // Using the exact angle (not a whole-degree lookup table) makes turning smooth.
+    double rad = angle * Math.PI / 180;
+    losDx = Math.Cos(rad);
+    losDy = Math.Sin(rad);
     // Which room are we in now? (Walks the map's BSP tree — see Scene.FindSectorIdx.)
     sectorIdx = scene.FindSectorIdx(x, y);
     // C#: `ref` gives direct access to the array element instead of a copy.

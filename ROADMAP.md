@@ -92,8 +92,8 @@ Rendered frames go in `art/sprites/<thing>/<animation>_<frame>.png`, and texture
 The engine (from kfdf/fake-doom) is a renderer and nothing else. It draws Doom maps, but there's no
 game yet:
 
-- **Has:** BSP rendering, sprites, WAD/PWAD loading, map switching, keyboard movement.
-- **Missing:** wall collision, mouse look/WASD, a weapon sprite on screen, HUD, shooting,
+- **Has:** BSP rendering, sprites, WAD/PWAD loading, map switching, WASD + mouse look.
+- **Missing:** wall collision, a weapon sprite on screen, HUD, shooting,
   projectiles, enemy AI, health/damage, pickups, level exits, death/restart, meta-progression
   saves, sound.
 

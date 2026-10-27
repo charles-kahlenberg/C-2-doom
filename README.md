@@ -7,6 +7,9 @@ file headers) were written with Claude (Anthropic's AI assistant) as a study aid
 and the files in `art/palette/` were also drafted with Claude. The game code is written by the
 project authors.
 
+**Controls:** WASD to move (A/D strafe), mouse to look around. Left Shift for slow movement.
+The original Fake Doom keys below still work too.
+
 ---
 
 # Fake Doom
