@@ -170,7 +170,8 @@ class Player {
     height = Math.Min(sector.floorHeight + 41, sector.ceilingHeight - 1);
   }
 
-  // Wall collision. For every solid wall we're closer to than `radius`, push
+  // Wall collision. For every wall we're closer to than `radius` (solid walls,
+  // plus openings too high to step up or too short to fit through), push
   // the player straight away from the wall until they're exactly `radius` away.
   //
   //   before:   p (only 10 from the wall)       after:   p (16 from the wall)
@@ -191,8 +192,29 @@ class Player {
   void PushOutOfWalls() {
     // C#: foreach runs the block once for every item in the array.
     foreach (var line in scene.linedefs) {
-      // 1. skip two-sided lines for now (backSidedefIdx is -1 when there's no back side)
-      if (line.backSidedefIdx != -1) continue;
+      // 1. two-sided lines (backSidedefIdx is -1 when there's no back side) are
+      //    openings between two rooms. They only count as a wall if you can't
+      //    fit through:
+      //
+      //      ceiling ━━━━━━┓          openTop    = the lower of the two ceilings
+      //                    ┃  gap     openBottom = the higher of the two floors
+      //              ┏━━━━━┛          blocked if the step up from our floor is
+      //      floor ━━┛ step           over 24, or the gap is under 56 tall.
+      //
+      //    A closed door is a sector whose ceiling sits on its floor, so its gap
+      //    is 0 and it blocks. Open the door and the gap grows, so you pass.
+      if (line.backSidedefIdx != -1) {
+        var front = scene.sectors[scene.sidedefs[line.frontSidedefIdx].sectorIdx];
+        var back  = scene.sectors[scene.sidedefs[line.backSidedefIdx].sectorIdx];
+        double openBottom = Math.Max(front.floorHeight, back.floorHeight);
+        double openTop    = Math.Min(front.ceilingHeight, back.ceilingHeight);
+        double myFloor = scene.sectors[sectorIdx].floorHeight;
+        bool tooHighToStep = openBottom - myFloor > 24;
+        bool tooShort      = openTop - openBottom < 56;
+
+        // C#: `!` means "not". Neither problem → walk through, skip to the next line.
+        if (!tooHighToStep && !tooShort) continue;
+      }
 
       // 2. the wall's two ends
       var a = scene.vertexes[line.startVertexIdx];
