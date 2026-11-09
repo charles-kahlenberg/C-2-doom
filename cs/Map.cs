@@ -1,7 +1,8 @@
 // ============================================================================
 // Map.cs — MapRenderer: draws the overhead 2D map you see with Tab.
-// Draws grid lines every 1024 units, walls (solid = darker, two-sided = lighter)
-// and the player as a dot with a line showing which way they face. It writes colors
+// Draws grid lines every 1024 units, walls (solid = darker, two-sided = lighter),
+// flying projectiles as yellow dots, and the player as a white dot with a line
+// showing which way they face. It writes colors
 // straight into a uint array, the same `pixels` format Program.cs puts on screen.
 // MapWorldToCanvasX/Y convert map units to pixel positions. (Screen y grows DOWN,
 // map y grows UP, which is why Y is flipped.)
@@ -54,8 +55,20 @@ class MapRenderer {
     }
   }
   bool IsWithinBounds(double x, double y, int padding) {
-    return padding <= x && x < canvasWidth  - padding && 
+    return padding <= x && x < canvasWidth  - padding &&
            padding <= y && y < canvasHeight - padding;
+  }
+  // A filled square centered on canvas point (x, y), reaching `size` pixels each
+  // way. Returns false (and draws nothing) if it would stick off the canvas.
+  bool DrawDot(double x, double y, int size, uint color) {
+    if (!IsWithinBounds(x, y, size)) return false;
+    int pCol = x.ToInt(), pRow = y.ToInt();
+    for (int row = pRow - size; row <= pRow + size; row++) {
+      for (int col = pCol - size; col <= pCol + size; col++) {
+        pixels[row * canvasWidth + col] = color;
+      }
+    }
+    return true;
   }
 
   public void RenderMap() {
@@ -92,16 +105,16 @@ class MapRenderer {
       double y2 = MapWorldToCanvasY(v2.y);
       DrawLine(x1, y1, x2, y2, color);
     }
+    int size = Math.Max(1, canvasWidth / 320);
+    // Projectiles: yellow dots, so they stand out from the pinkish walls.
+    // Colors here are 0xAABBGGRR, so yellow (red ff, green ff, blue 00) is
+    // written 0xff 00 ff ff.
+    foreach (var p in scene.projectiles) {
+      DrawDot(MapWorldToCanvasX(p.x), MapWorldToCanvasY(p.y), size, 0xff00ffff);
+    }
     double px0 = MapWorldToCanvasX(player.x);
     double py0 = MapWorldToCanvasY(player.y);
-    int size = Math.Max(1, canvasWidth / 320);
-    if (IsWithinBounds(px0, py0, size)) {
-      int pCol = px0.ToInt(), pRow = py0.ToInt();
-      for (int row = pRow - size; row <= pRow + size; row++) {
-        for (int col = pCol - size; col <= pCol + size; col++) {
-          pixels[row * canvasWidth + col] = 0xffffffff;
-        }
-      }
+    if (DrawDot(px0, py0, size, 0xffffffff)) {
       double px1 = px0 + 6 * size * player.losDx;
       double py1 = py0 - 6 * size * player.losDy;
       if (IsWithinBounds(px1, py1, 1)) {

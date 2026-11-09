@@ -93,10 +93,12 @@ The engine (from kfdf/fake-doom) is a renderer and nothing else. It draws Doom m
 game yet:
 
 - **Has:** BSP rendering, sprites, WAD/PWAD loading, map switching, WASD + mouse look, wall
-  collision (solid walls, steps up to 24, closed doors).
-- **Missing:** a weapon sprite on screen, HUD, shooting,
-  projectiles, enemy AI, health/damage, pickups, level exits, death/restart, meta-progression
-  saves, sound.
+  collision (solid walls, steps up to 24, closed doors). Slingshot: placeholder weapon sprite
+  (`art/sprites/slingshot/`), firing uses candy ammo, and projectiles fly until they hit a wall
+  (shown as yellow dots on the Tab map). HUD text for health and ammo.
+- **Missing:** projectiles drawn in the 3D view (needs moving things, comes with enemies), the
+  hug, the HUD face, enemy AI, health/damage, pickups, level exits, death/restart,
+  meta-progression saves, sound.
 
 Charles builds this version's floors as Doom maps in **Ultimate Doom Builder** (or SLADE), loaded
 as a PWAD. The engine already loads PWADs: `dotnet run -- 0 floors.wad`.

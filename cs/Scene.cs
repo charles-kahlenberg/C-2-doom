@@ -47,6 +47,10 @@ class Scene {
   Dictionary<int, (short origIdx, short maxIdx)> dynamicLightSectors = [];
   (int sectorIdx1, int sectorIdx2, int sidedefIdx)[] adjSectors;
   public int frameCount;   // frames since the map loaded; drives animations
+  // Candies currently flying (see Projectile.cs). A List, not an array, because
+  // it grows and shrinks as you fire and they hit walls. Loading a new map makes
+  // a new Scene, so leftover projectiles vanish with the old map.
+  public List<Projectile> projectiles = [];
   public static ShortString NO_TEXTURE = "-";
   public static ShortString SKY_TEXTURE = "F_SKY1";
   // Sins[a] = sin(a degrees), precomputed once. Has 450 entries so that
@@ -306,15 +310,20 @@ class Scene {
     int segmentIdx = subsectors[childIdx].firstSegIdx;
     return segments[segmentIdx].frontSectorIdx;
   }  
-  // Called once per frame: doors (the E key), light effects, scrolling walls
-  // and animated textures.
+  // Called once per frame: projectiles, doors (the E key), light effects,
+  // scrolling walls and animated textures.
   public void Update(InputState input) {
     // Doors: a closed door is a sector whose floor == ceiling. E opens all of
     // them at once (and lowers lifts); pressing E
     // again puts them back.
     // doorSectors remembers each changed sector's original height.
     // Real doors that open when you walk up and press "use" will replace this.
-    frameCount++; 
+    frameCount++;
+    // Move every projectile one frame; drop the ones that hit something.
+    // C#: RemoveAll calls the lambda on each item and removes it when the lambda
+    // returns true. `!p.Update(this)` is true once Update says "I'm done".
+    // `this` = this Scene.
+    projectiles.RemoveAll(p => !p.Update(this));
     if (doorSectors != null && !input.doorsOpen) {
       foreach (var (liftIdx, initialHeight) in doorSectors) {
         ref var sector = ref sectors[liftIdx];

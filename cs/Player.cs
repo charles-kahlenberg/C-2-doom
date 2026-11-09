@@ -36,6 +36,15 @@ class Player {
   // C#: `const` = a value fixed when the program is compiled; it can never change.
   const double radius = 16;
 
+  // health       — shown on the HUD. Nothing hurts you yet (enemies come in week 3).
+  // ammo         — candy left for the slingshot. Each shot uses one.
+  // fireCooldown — frames until you can fire again. Set to 12 on each shot and
+  //                counted down by 1 every frame, so at most one shot every 12
+  //                frames (about 3 a second). Program.cs also reads it to pick
+  //                the weapon's "just fired" picture.
+  // C#: `= 100` gives a field its starting value when the Player is created.
+  public int health = 100, ammo = 20, fireCooldown;
+
   // C#: a constructor — runs once when `new Player(scene)` is called.
   // It has the same name as the class and no return type.
   public Player(Scene scene) {
@@ -168,6 +177,18 @@ class Player {
     // Eyes sit 41 units above the floor, but never above the ceiling.
     // This is why you walk up stairs automatically.
     height = Math.Min(sector.floorHeight + 41, sector.ceilingHeight - 1);
+
+    // --- Step E: fire the slingshot -----------------------------------------
+    // C#: `x--` subtracts 1 from x.
+    if (fireCooldown > 0) fireCooldown--;
+    if (input.fire && fireCooldown == 0 && ammo > 0) {
+      ammo--;
+      fireCooldown = 12;
+      // Launch a candy from just below eye level, flying the way we face.
+      // It's added to the scene, which moves it every frame (see Projectile.cs).
+      // ponytail: flies flat and ignores looking up/down; aim with vertAngle once there are enemies to hit.
+      scene.projectiles.Add(new Projectile(x, y, height - 8, losDx, losDy));
+    }
   }
 
   // Wall collision. For every wall we're closer to than `radius` (solid walls,
@@ -249,7 +270,11 @@ class Player {
   // so walls act as if they have round ends: no snagging on corners.
   // C#: `(double, double)` as the return type means it returns two numbers at
   // once (a "tuple"), written as `return (theX, theY);`.
-  (double, double) ClosestPointOnWall(double ax, double ay, double bx, double by, double px, double py) {
+  // C#: `static` = it belongs to the Player class, not to one player. It only
+  // uses its parameters (never x, y or scene), so it doesn't need a player.
+  // `public static` lets other classes call it as Player.ClosestPointOnWall(...),
+  // which is how Projectile reuses it.
+  public static (double, double) ClosestPointOnWall(double ax, double ay, double bx, double by, double px, double py) {
     double wallX = bx - ax, wallY = by - ay;   // arrow along the wall, from a to b
     // t = how far along the wall the closest point is: 0 = at a, 1 = at b,
     // 0.5 = halfway. (This is the "dot product" of a→p with the wall arrow,

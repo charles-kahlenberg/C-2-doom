@@ -40,22 +40,24 @@ if (args.Length > 0) {
 }
 
 // Looks for a file named `name` in the folder the game runs from, then in each
-// parent folder, so doom1.wad in the repo root is found from cs/bin/Debug/...
+// parent folder, and returns its full path. That way doom1.wad and art/... in
+// the repo root are found from cs/bin/Debug/...
+// `name` can include folders: FindFile("art/sprites/slingshot/idle_0.png").
 // C#: a function declared inside top-level code is a "local function".
-// try/catch: if File.OpenRead throws an error (file not there), the empty
-// catch { } ignores it and the loop tries the parent folder.
-FileStream OpenWad(string name) {
+// `throw` stops the program with an error message if the loop runs out of folders.
+string FindFile(string name) {
   string path = AppContext.BaseDirectory[..^1];
   while (path != null) {
-    try {
-      string fullPath = Path.Join(path, name);
-      var ret = File.OpenRead(fullPath);
-      Console.WriteLine($"Loading {fullPath}");
-      return ret;
-    } catch { }
-    path = Path.GetDirectoryName(path);
+    string fullPath = Path.Join(path, name);
+    if (File.Exists(fullPath)) return fullPath;
+    path = Path.GetDirectoryName(path);   // go up one folder (null once we pass the drive root)
   }
   throw new Exception($"{name} not found");
+}
+FileStream OpenWad(string name) {
+  string fullPath = FindFile(name);
+  Console.WriteLine($"Loading {fullPath}");
+  return File.OpenRead(fullPath);
 }
 // C#: a "switch expression" picks a value: 1 → "doom.wad", 2 → "doom2.wad",
 // and `_` means "anything else".
@@ -128,6 +130,12 @@ Raylib.SetTargetFPS(35);
 // Each frame: renderer fills `pixels` → copied into `canvas` → stretched to the window.
 var canvas = Raylib.LoadRenderTexture(renderers.width, renderers.height);
 var pixels = new uint[renderers.width * renderers.height];
+// The weapon you hold, drawn on top of the 3D view (see drawWeaponAndHud).
+// Placeholder art for now: replace the PNGs in art/sprites/slingshot/ with the
+// real rendered frames and no code has to change.
+// Raylib loads a PNG straight onto the graphics card as a Texture2D.
+var slingshotIdle = Raylib.LoadTexture(FindFile("art/sprites/slingshot/idle_0.png"));
+var slingshotFire = Raylib.LoadTexture(FindFile("art/sprites/slingshot/fire_0.png"));
 // C#: a function can return two values at once as a "tuple": (Vector2, float).
 // `var (position, scale) = ...` unpacks them into two variables.
 var (position, scale) = getPositionAndScale();
@@ -208,6 +216,9 @@ while (!Raylib.WindowShouldClose()) {
   var mouseDelta = Raylib.GetMouseDelta();
   input.mouseDx = mouseDelta.X;
   input.mouseDy = mouseDelta.Y;
+  // Fire: left mouse button or left Ctrl (Doom's fire key). IsMouseButtonDown,
+  // not Pressed, so holding it keeps firing; Player's fireCooldown sets the pace.
+  input.fire = Raylib.IsMouseButtonDown(MouseButton.Left) || Raylib.IsKeyDown(KeyboardKey.LeftControl);
   // Space: slow-motion mode that shows the frame being drawn column by column.
   // It hands the renderer a "callback" (drawSceneCallback, below) to call
   // after every column, so the screen updates mid-frame.
@@ -361,8 +372,10 @@ while (!Raylib.WindowShouldClose()) {
   // --- Show the finished frame --------------------------------------------------
   drawPixels();
 }
-// The loop ended (window closed): free the texture and close the window.
+// The loop ended (window closed): free the textures and close the window.
 Raylib.UnloadRenderTexture(canvas);
+Raylib.UnloadTexture(slingshotIdle);
+Raylib.UnloadTexture(slingshotFire);
 Raylib.CloseWindow();
 
 // Space slow-motion: the renderer calls this after drawing each column (column >= 0)
@@ -404,16 +417,52 @@ void drawSceneCallback(
 };
 
 // Puts `pixels` on screen: upload it to the canvas texture, draw the canvas
-// scaled up to fill the window, then draw the debug text on top.
-// Everything Raylib draws must be between BeginDrawing() and EndDrawing().
-// This is where a HUD or weapon sprite drawn with Raylib would go.
+// scaled up to fill the window, then the weapon + HUD, then the debug text on top.
+// Everything Raylib draws must be between BeginDrawing() and EndDrawing(),
+// and later draws land on top of earlier ones (like painting in layers).
 void drawPixels() {
   Raylib.UpdateTexture(canvas.Texture, pixels);
   Raylib.BeginDrawing();
   Raylib.ClearBackground(Color.DarkGray);
   Raylib.DrawTextureEx(canvas.Texture, position, 0, scale, Color.White);
+  if (!showMap) drawWeaponAndHud();
   Raylib.DrawText(displayText, 3, 3, 28, Color.White);
   Raylib.EndDrawing();
+}
+
+// The weapon sprite at the bottom center, plus health and ammo along the bottom.
+// All positions are in "Doom pixels": the screen is 320 × 200 of them, whatever
+// the window size or the PageUp/PageDown resolution. `px` converts Doom pixels
+// to window pixels, and everything is measured from `position` (the top-left
+// corner of the game image inside the letterbox bars).
+void drawWeaponAndHud() {
+  float px = canvas.Texture.Width * scale / 320;
+
+  // Show the "fired" frame for the first half of the cooldown after a shot,
+  // and kick the weapon down 4 Doom pixels for the first few frames.
+  // C#: `cond ? a : b` picks a if cond is true, else b.
+  var sprite = player.fireCooldown > 6 ? slingshotFire : slingshotIdle;
+  float kick = player.fireCooldown > 9 ? 4 : 0;
+  // C#: Vector2 is a pair of floats (X, Y); `+` adds both parts at once.
+  // `2f` is a float literal: dividing by a plain `2` would round down (integer division).
+  var spritePos = position + new Vector2(
+    (320 - sprite.Width) / 2f * px,      // centered left-to-right
+    (200 - sprite.Height + kick) * px);  // sitting on the bottom edge
+  Raylib.DrawTextureEx(sprite, spritePos, 0, px, Color.White);
+
+  // HUD text: health bottom-left, ammo bottom-right.
+  int fontSize = (int)(10 * px);
+  int textY = (int)(position.Y + 186 * px);
+  hudText($"HEALTH {player.health}", (int)(position.X + 6 * px), textY, fontSize);
+  string ammoText = $"CANDY {player.ammo}";
+  // MeasureText = how wide the text will be, so it can end 6 Doom pixels from the right edge.
+  hudText(ammoText, (int)(position.X + 314 * px) - Raylib.MeasureText(ammoText, fontSize), textY, fontSize);
+}
+// White text with a black shadow one step down-right, so it's readable on bright walls.
+void hudText(string text, int x, int y, int fontSize) {
+  int shadow = Math.Max(1, fontSize / 10);
+  Raylib.DrawText(text, x + shadow, y + shadow, fontSize, Color.Black);
+  Raylib.DrawText(text, x, y, fontSize, Color.White);
 }
 // What the player is pressing this frame. The game loop fills it in from the
 // keyboard; Player, Scene and Renderers read it. Keeping input in one object
@@ -424,7 +473,7 @@ void drawPixels() {
 class InputState {
   public bool forward, back, left, right, up, down,
     zoomIn, zoomOut, strafe, creep, doorsOpen, fullbright, noblock, 
-    incResolution, decResolution, incThreads, decThreads, strafeLeft, strafeRight;
+    incResolution, decResolution, incThreads, decThreads, strafeLeft, strafeRight, fire;
 
   // Mouse movement this frame, in pixels (right = +X, down = +Y).
   // C#: `float` is a smaller, less precise `double`; Raylib uses floats.

@@ -9,6 +9,7 @@ project authors, except the wall-collision code in `cs/Player.cs` (`PushOutOfWal
 `ClosestPointOnWall`), which Claude wrote at Charles's request.
 
 **Controls:** WASD to move (A/D strafe), mouse to look around. Left Shift for slow movement.
+Left click or Left Ctrl to fire the slingshot.
 The original Fake Doom keys below still work too.
 
 ---
