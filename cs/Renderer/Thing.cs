@@ -63,7 +63,8 @@ partial class Renderer {
         double proj = (thing.x - player.x) * player.losDy - (thing.y - player.y) * player.losDx;
         double scale = projDist / dist;
         int spriteAngle = 0;
-        var thingInfo = ThingType.Data[thing.type];
+        // C#: `a ?? b` = a, unless a is null, then b.
+        var thingInfo = thing.anim ?? ThingType.Data[thing.type];
         if (thingInfo.multiangle) {
           int angle = thing.angle - 22;
           if (angle < 0) angle += 360;
@@ -75,7 +76,8 @@ partial class Renderer {
           spriteAngle = thingProj >= 0 ? (quar ? 0 : 1) : (quar ? 3 : 2);
           if (thingDist >= 0) spriteAngle = 7 - spriteAngle;
         }
-        int frameIdx = (scene.frameCount + thingIdx & 0x1f) * thingInfo.sprites.Length >> 5;
+        int frameIdx = thing.anim != null ? thing.animFrame :
+          (scene.frameCount + thingIdx & 0x1f) * thingInfo.sprites.Length >> 5;
         var (spriteName, mirror) = thingInfo.sprites[frameIdx][spriteAngle];
         var sprite = scene.sprites[spriteName];
         spriteCanvasLeft = (proj - sprite.leftOffset) * scale + midline;
@@ -100,7 +102,9 @@ partial class Renderer {
     
     var sprite = scene.sprites[spriteName];
     ref var sector = ref scene.sectors[thing.sectorIdx];
-    double spriteWorldBottom = hanging ? sector.ceilingHeight - sprite.height : sector.floorHeight;
+    double spriteWorldBottom =
+      thing.hasZ ? thing.z - sprite.height / 2.0 :
+      hanging ? sector.ceilingHeight - sprite.height : sector.floorHeight;
     double spriteWorldTop = spriteWorldBottom + sprite.height;
     double spriteCanvasTop = horizon - (spriteWorldTop - player.height) * scale;
     double spriteCanvasBottom = horizon - (spriteWorldBottom - player.height) * scale;

@@ -9,7 +9,10 @@ project authors, except the wall-collision code in `cs/Player.cs` (`PushOutOfWal
 `ClosestPointOnWall`), which Claude wrote at Charles's request.
 
 **Controls:** WASD to move (A/D strafe), mouse to look around. Left Shift for slow movement.
-Left click or Left Ctrl to fire the slingshot.
+Left click or Left Ctrl to fire the slingshot (aim up and down with the mouse).
+Right click or Q to hug (melee). E opens doors and presses exit switches.
+When you die (or win), click to start a new run from floor 1; XP is kept in `save.txt`
+next to the game.
 The original Fake Doom keys below still work too.
 
 ---

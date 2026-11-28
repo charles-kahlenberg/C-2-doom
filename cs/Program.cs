@@ -79,7 +79,9 @@ foreach (string arg in args.Skip(1)) {
 // ---------------------------------------------------------------------------
 
 // Doom 1 maps are named E<episode>M<map> (E1M1); Doom 2 maps are MAP01, MAP02...
-string mapName = doomVersion == 2 ? "MAP01" : "E1M1";
+// firstMap is floor 1: where every run starts, and where you go back to when you die.
+string firstMap = doomVersion == 2 ? "MAP01" : "E1M1";
+string mapName = firstMap;
 string skyTexture = "SKY1";
 // Scene = everything about the current map: walls, rooms, monsters. See Scene.cs.
 var scene = new Scene(wad, mapName, skyTexture);
@@ -124,6 +126,8 @@ Raylib.DisableCursor();
 Raylib.SetWindowState(ConfigFlags.ResizableWindow | ConfigFlags.MaximizedWindow);
 // Doom ran at 35 frames per second, and all movement speeds assume that.
 Raylib.SetTargetFPS(35);
+// Sound effects come from the WAD too (see Sounds.cs).
+Sounds.Init(wad);
 
 // canvas = a texture on the graphics card the size of our 320×200 image.
 // pixels = our copy of that image in normal memory, one uint color per pixel.
@@ -157,6 +161,7 @@ var (position, scale) = getPositionAndScale();
   }
 }
 
+bool won = false;            // you exited the last floor
 bool showMap = false;        // Tab: overhead map instead of the 3D view
 string newMapName = "";      // map name being typed with number keys
 string displayText = "";     // debug text in the top-left corner
@@ -164,6 +169,39 @@ string displayText = "";     // debug text in the top-left corner
 var pipe1 = new BlockingCollection<object>();
 var pipe2 = new BlockingCollection<object>();
 var stopwatch = new Stopwatch();   // measures how long rendering takes
+
+// Loads map `name` with a fresh Scene and Player. keepStats = carry health and
+// candy over (going to the next floor), or start fresh (a new run after dying).
+void loadMap(string name, bool keepStats) {
+  mapName = name;
+  // Each episode/map range has its own sky.
+  // C#: mapName[3..] is a "range": the text from index 3 to the end ("MAP12" → "12").
+  if (doomVersion == 2) {
+    int map = int.Parse(mapName[3..]);
+    skyTexture = map <= 11 ? "SKY1" : map <= 20 ? "SKY2" : "SKY3";
+  } else if (doomVersion == 1) {
+    skyTexture = "SKY" + mapName[1];
+  }
+  var oldPlayer = player;
+  scene = new Scene(wad, mapName, skyTexture);
+  player = new Player(scene);
+  if (keepStats) {
+    player.health = oldPlayer.health;
+    player.ammo = oldPlayer.ammo;
+  }
+  renderers = new Renderers(scene, player, renderers.width, renderers.height, renderers.threads);
+}
+// The map after this one: MAP07 → MAP08, E1M3 → E1M4. In Doom 1 the
+// episode ends after map 8 (null = no next map, you win), and the secret
+// map 9 leads back to map 4.
+// ponytail: follows Doom's numbering; once our 6 floors are a PWAD, end after floor 6 here.
+string nextMapName() {
+  if (doomVersion == 2) return $"MAP{int.Parse(mapName[3..]) + 1:00}";
+  // C#: mapName[3] is a char like '3'; subtracting '0' turns it into the number 3.
+  int map = mapName[3] - '0';
+  if (map == 8) return null;
+  return $"E{mapName[1]}M{(map == 9 ? 4 : map + 1)}";
+}
 
 // ---------------------------------------------------------------------------
 // 4. The game loop — every pass is one frame. Runs until the window is closed
@@ -219,6 +257,10 @@ while (!Raylib.WindowShouldClose()) {
   // Fire: left mouse button or left Ctrl (Doom's fire key). IsMouseButtonDown,
   // not Pressed, so holding it keeps firing; Player's fireCooldown sets the pace.
   input.fire = Raylib.IsMouseButtonDown(MouseButton.Left) || Raylib.IsKeyDown(KeyboardKey.LeftControl);
+  // Hug (melee): right mouse button or Q. Use (exit switches): E, the same
+  // key that opens the doors for now.
+  input.hug = Raylib.IsMouseButtonDown(MouseButton.Right) || Raylib.IsKeyDown(KeyboardKey.Q);
+  input.use = Raylib.IsKeyPressed(KeyboardKey.E);
   // Space: slow-motion mode that shows the frame being drawn column by column.
   // It hands the renderer a "callback" (drawSceneCallback, below) to call
   // after every column, so the screen updates mid-frame.
@@ -260,28 +302,35 @@ while (!Raylib.WindowShouldClose()) {
   // A normal frame updates the map (doors, flickering lights), then the player
   // (movement), then the renderers (resolution/thread changes).
   if (newMapName.Length < mapName.Length) {
-    scene.Update(input);
+    scene.Update(input, player);
     player.Update(input);
     renderers.Update(input);
   } else if (newMapName == mapName || !wad.IsValidMap(newMapName)) {
     newMapName = "";
-    scene.Update(input);
+    scene.Update(input, player);
     player.Update(input);
     renderers.Update(input);
   } else {
-    mapName = newMapName;
+    loadMap(newMapName, true);
     newMapName = "";
-    // Each episode/map range has its own sky.
-    // C#: mapName[3..] is a "range": the text from index 3 to the end ("MAP12" → "12").
-    if (doomVersion == 2) {
-      int map = int.Parse(mapName[3..]);
-      skyTexture = map <= 11 ? "SKY1" : map <= 20 ? "SKY2" : "SKY3";
-    } else if (doomVersion == 1) {
-      skyTexture = "SKY" + mapName[1];
+  }
+  // Reached an exit: on to the next floor, keeping health and candy.
+  // No next floor means you beat the game.
+  if (player.exited) {
+    string next = nextMapName();
+    if (next != null && wad.IsValidMap(next)) {
+      loadMap(next, true);
+    } else {
+      won = true;
+      player.exited = false;
     }
-    scene = new Scene(wad, mapName, skyTexture);
-    player = new Player(scene);
-    renderers = new Renderers(scene, player, renderers.width, renderers.height, renderers.threads);
+  }
+  // Dead (and the death has played for a second), or won: click or press E
+  // to start a new run from floor 1. Your XP stays (see Progress in Player.cs).
+  bool restartPressed = Raylib.IsMouseButtonPressed(MouseButton.Left) || input.use;
+  if (restartPressed && (won || player.health <= 0 && player.deadTimer > 35)) {
+    won = false;
+    loadMap(firstMap, false);
   }
   // If the resolution changed, make a new canvas of the new size.
   if (renderers.width != canvas.Texture.Width) {
@@ -376,6 +425,7 @@ while (!Raylib.WindowShouldClose()) {
 Raylib.UnloadRenderTexture(canvas);
 Raylib.UnloadTexture(slingshotIdle);
 Raylib.UnloadTexture(slingshotFire);
+Sounds.Close();
 Raylib.CloseWindow();
 
 // Space slow-motion: the renderer calls this after drawing each column (column >= 0)
@@ -443,6 +493,10 @@ void drawWeaponAndHud() {
   // C#: `cond ? a : b` picks a if cond is true, else b.
   var sprite = player.fireCooldown > 6 ? slingshotFire : slingshotIdle;
   float kick = player.fireCooldown > 9 ? 4 : 0;
+  // Hugging: the slingshot dips out of the way (placeholder until there are
+  // hug frames). Dead: it's gone.
+  if (player.hugCooldown > 5) kick = 40;
+  if (player.health <= 0) kick = 200;
   // C#: Vector2 is a pair of floats (X, Y); `+` adds both parts at once.
   // `2f` is a float literal: dividing by a plain `2` would round down (integer division).
   var spritePos = position + new Vector2(
@@ -457,6 +511,62 @@ void drawWeaponAndHud() {
   string ammoText = $"CANDY {player.ammo}";
   // MeasureText = how wide the text will be, so it can end 6 Doom pixels from the right edge.
   hudText(ammoText, (int)(position.X + 314 * px) - Raylib.MeasureText(ammoText, fontSize), textY, fontSize);
+  string xpText = $"XP {Progress.xp}  LV {Progress.Level}";
+  hudText(xpText, (int)(position.X + 314 * px) - Raylib.MeasureText(xpText, fontSize), (int)(position.Y + 174 * px), fontSize);
+  drawFace(position + new Vector2(92 * px, 186 * px), 9 * px);
+
+  // Screen flashes: red when hurt (stronger for bigger hits), yellow on a pickup.
+  // C#: `new Color(r, g, b, alpha)`; alpha 0 = invisible, 255 = solid.
+  int w = (int)(320 * px), h = (int)(200 * px);
+  if (player.hurtTimer > 0) {
+    Raylib.DrawRectangle((int)position.X, (int)position.Y, w, h, new Color(255, 0, 0, Math.Min(160, player.hurtTimer * 8)));
+  }
+  if (player.pickupTimer > 0) {
+    Raylib.DrawRectangle((int)position.X, (int)position.Y, w, h, new Color(255, 230, 0, 40));
+  }
+  // Big message in the middle of the screen.
+  string message =
+    won ? "YOU WIN!" :
+    player.health <= 0 ? "YOU DIED" : null;
+  if (message != null) {
+    int bigFont = (int)(24 * px);
+    hudText(message, (int)(position.X + 160 * px) - Raylib.MeasureText(message, bigFont) / 2, (int)(position.Y + 70 * px), bigFont);
+    string hint = "click to start again from floor 1";
+    hudText(hint, (int)(position.X + 160 * px) - Raylib.MeasureText(hint, fontSize) / 2, (int)(position.Y + 100 * px), fontSize);
+  }
+}
+// The HUD face: a placeholder smiley drawn with circles and lines, until the
+// real 2D portrait exists. It frowns as health drops, goes red when hurt, and
+// gets X eyes when you die. `center` and `r` (its radius) are in window pixels.
+void drawFace(Vector2 center, float r) {
+  bool dead = player.health <= 0;
+  var skin = player.hurtTimer > 0 ? new Color(255, 120, 100, 255) : new Color(255, 220, 120, 255);
+  Raylib.DrawCircleV(center, r, skin);
+  Raylib.DrawCircleLinesV(center, r, Color.Black);
+  float t = Math.Max(1, r / 8);   // line thickness
+  var leftEye = center + new Vector2(-r * 0.35f, -r * 0.25f);
+  var rightEye = center + new Vector2(r * 0.35f, -r * 0.25f);
+  if (dead) {
+    // X eyes: two short crossed lines each.
+    foreach (var eye in new[] { leftEye, rightEye }) {
+      var d = new Vector2(r * 0.15f, r * 0.15f);
+      var e = new Vector2(r * 0.15f, -r * 0.15f);
+      Raylib.DrawLineEx(eye - d, eye + d, t, Color.Black);
+      Raylib.DrawLineEx(eye - e, eye + e, t, Color.Black);
+    }
+  } else {
+    Raylib.DrawCircleV(leftEye, r * 0.12f, Color.Black);
+    Raylib.DrawCircleV(rightEye, r * 0.12f, Color.Black);
+  }
+  // Mouth: three points; the middle one moves down for a smile, up for a frown.
+  // health share 1 → smile (+0.25), 0 → frown (-0.25).
+  float share = (float)player.health / player.maxHealth;
+  float curve = (Math.Clamp(share, 0, 1) - 0.5f) * 0.5f * r;
+  var mouthLeft = center + new Vector2(-r * 0.45f, r * 0.35f);
+  var mouthRight = center + new Vector2(r * 0.45f, r * 0.35f);
+  var mouthMid = center + new Vector2(0, r * 0.35f + curve);
+  Raylib.DrawLineEx(mouthLeft, mouthMid, t, Color.Black);
+  Raylib.DrawLineEx(mouthMid, mouthRight, t, Color.Black);
 }
 // White text with a black shadow one step down-right, so it's readable on bright walls.
 void hudText(string text, int x, int y, int fontSize) {
@@ -473,7 +583,8 @@ void hudText(string text, int x, int y, int fontSize) {
 class InputState {
   public bool forward, back, left, right, up, down,
     zoomIn, zoomOut, strafe, creep, doorsOpen, fullbright, noblock, 
-    incResolution, decResolution, incThreads, decThreads, strafeLeft, strafeRight, fire;
+    incResolution, decResolution, incThreads, decThreads, strafeLeft, strafeRight, fire,
+    hug, use;
 
   // Mouse movement this frame, in pixels (right = +X, down = +Y).
   // C#: `float` is a smaller, less precise `double`; Raylib uses floats.

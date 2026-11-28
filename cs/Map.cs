@@ -1,7 +1,7 @@
 // ============================================================================
 // Map.cs — MapRenderer: draws the overhead 2D map you see with Tab.
 // Draws grid lines every 1024 units, walls (solid = darker, two-sided = lighter),
-// flying projectiles as yellow dots, and the player as a white dot with a line
+// flying projectiles as yellow dots, live monsters as red dots, and the player as a white dot with a line
 // showing which way they face. It writes colors
 // straight into a uint array, the same `pixels` format Program.cs puts on screen.
 // MapWorldToCanvasX/Y convert map units to pixel positions. (Screen y grows DOWN,
@@ -111,6 +111,10 @@ class MapRenderer {
     // written 0xff 00 ff ff.
     foreach (var p in scene.projectiles) {
       DrawDot(MapWorldToCanvasX(p.x), MapWorldToCanvasY(p.y), size, 0xff00ffff);
+    }
+    // Live monsters: red dots (0xff 00 00 ff = red ff, green 00, blue 00).
+    foreach (var m in scene.monsters) {
+      if (m.Solid) DrawDot(MapWorldToCanvasX(m.X), MapWorldToCanvasY(m.Y), size, 0xff0000ff);
     }
     double px0 = MapWorldToCanvasX(player.x);
     double py0 = MapWorldToCanvasY(player.y);

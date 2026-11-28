@@ -176,6 +176,16 @@ record struct Thing: IMapComponent {
     flags = lump.ReadShort();
   }
   public int sectorIdx, nextThingIdx;
+  // Set by the game, not the file:
+  //   hidden    — not drawn (a picked-up item, an unused projectile slot)
+  //   anim      — if set, draw this animation instead of the type's own one,
+  //               showing picture number animFrame (monsters walking, dying...)
+  //   hasZ, z   — if hasZ, the sprite's middle floats at height z instead of
+  //               standing on the floor (projectiles)
+  public bool hidden, hasZ;
+  public ThingType.DataEntry anim;
+  public int animFrame;
+  public double z;
   public (
     bool mirror, bool transparent, bool hanging, double dist,
     ShortString spriteName, double canvasLeft, double canvasRight, double scale

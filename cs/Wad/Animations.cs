@@ -67,6 +67,36 @@ static class ThingType {
     }
     return ret;
   }
+  // Builds a DataEntry for one animation of a moving thing, e.g.
+  // Frames(wad, "POSS", "ABCD") = the zombie's 4 walking pictures.
+  // It looks in the WAD to find out how each frame is stored:
+  //   POSSH0           — one picture for every angle (death frames)
+  //   POSSA1 ... A8    — 8 separate pictures, one per angle
+  //   POSSA2A8         — one picture for angle 2, drawn mirrored for angle 8
+  // so the sheets above don't have to be written by hand for every animation.
+  public static DataEntry Frames(WadReader wad, string prefix, string frames, bool transparent = false) {
+    var rows = new (ShortString, bool)[frames.Length][];
+    bool multiangle = !wad.HasSprite(prefix + frames[0] + "0");
+    for (int i = 0; i < frames.Length; i++) {
+      char f = frames[i];
+      if (!multiangle) {
+        rows[i] = [(prefix + f + "0", false)];
+        continue;
+      }
+      var row = rows[i] = new (ShortString, bool)[8];
+      for (int angle = 1; angle <= 8; angle++) {
+        string name = prefix + f + angle;
+        if (wad.HasSprite(name)) row[angle - 1] = (name, false);
+      }
+      foreach (var (a, b) in new[] { (1, 5), (2, 8), (3, 7), (4, 6) }) {
+        string name = prefix + f + a + f + b;
+        if (!wad.HasSprite(name)) continue;
+        row[a - 1] = (name, false);
+        row[b - 1] = (name, true);
+      }
+    }
+    return new DataEntry(rows, false, transparent, multiangle);
+  }
   public static Dictionary<int, DataEntry> Data = CreateDict(
     (68,   "BSPI  AB A1D1 A2A8 A3A7 A4A6 A5D5 B1E1 B2B8 B3B7 B4B6 B5E5"),
     (64,   "VILE  AB A1D1 A2D8 A3D7 A4D6 A5D5 A6D4 A7D3 A8D2 B1E1 B2E8 B3E7 B4E6 B5E5 B6E4 B7E3 B8E2"),

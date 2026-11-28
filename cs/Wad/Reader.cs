@@ -192,6 +192,18 @@ class WadReader {
     using var lump = new Lump(file, entry);
     return lump.ReadBytes(lump.Length);
   }
+  // true if a sprite picture with this name exists (here or in the WAD underneath).
+  public bool HasSprite(ShortString name) {
+    return directoryLookup.ContainsKey((name, LumpType.Sprite)) ||
+      fallback != null && fallback.HasSprite(name);
+  }
+  // The raw bytes of any lump, or null if there's none with that name (used for sounds).
+  public byte[] ReadLump(ShortString name) {
+    if (!directoryLookup.ContainsKey((name, LumpType.None))) return fallback?.ReadLump(name);
+    var (file, entry) = GetEntry(name);
+    using var lump = new Lump(file, entry);
+    return lump.ReadBytes(lump.Length);
+  }
   public bool IsValidMap(ShortString name) {
     return directoryLookup.ContainsKey((name, LumpType.None)) ||
       fallback != null && fallback.IsValidMap(name);

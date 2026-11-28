@@ -34,16 +34,40 @@ class Player {
   // Without it your eyes could touch the wall, and the renderer can't draw
   // a wall that's right on the camera, so you'd see through it. Doom uses 16.
   // C#: `const` = a value fixed when the program is compiled; it can never change.
-  const double radius = 16;
+  // `public` so monsters and projectiles can use it too (as Player.radius).
+  public const double radius = 16;
 
-  // health       — shown on the HUD. Nothing hurts you yet (enemies come in week 3).
+  // health       — shown on the HUD. Monsters, fireballs and slime take it away;
+  //                at 0 you're dead (see TakeDamage).
+  // maxHealth    — what you start with; grows with your level (see Progress).
   // ammo         — candy left for the slingshot. Each shot uses one.
   // fireCooldown — frames until you can fire again. Set to 12 on each shot and
   //                counted down by 1 every frame, so at most one shot every 12
   //                frames (about 3 a second). Program.cs also reads it to pick
   //                the weapon's "just fired" picture.
-  // C#: `= 100` gives a field its starting value when the Player is created.
-  public int health = 100, ammo = 20, fireCooldown;
+  // hugCooldown  — the same for the hug (melee).
+  // hurtTimer, pickupTimer — frames left of the red / yellow screen flash.
+  // deadTimer    — frames since you died (Program.cs waits a second before
+  //                letting you restart).
+  public int health, maxHealth, ammo, fireCooldown, hugCooldown, hurtTimer, pickupTimer, deadTimer;
+  const int maxAmmo = 200;
+
+  // Set when you use an exit switch or walk over an exit line; Program.cs
+  // then loads the next floor.
+  public bool exited;
+
+  // What each item on the map gives you, by Doom thing type number.
+  // Health items: stimpack, medikit, health bonus, soulsphere.
+  // Everything else (Doom's ammo, backpack and weapons) counts as candy for now.
+  // ponytail: one candy ammo type; give the bubble blower its own when it exists.
+  // C#: `(int health, int ammo)` is a tuple with named parts.
+  static Dictionary<int, (int health, int ammo)> pickups = new() {
+    [2011] = (10, 0), [2012] = (25, 0), [2014] = (1, 0), [2013] = (100, 0),
+    [2007] = (0, 5), [2048] = (0, 25), [2008] = (0, 5), [2049] = (0, 25),
+    [2010] = (0, 5), [2046] = (0, 25), [2047] = (0, 10), [17] = (0, 40),
+    [8] = (0, 20), [2001] = (0, 10), [2002] = (0, 10), [2003] = (0, 10),
+    [2004] = (0, 10), [2005] = (0, 10), [2006] = (0, 10),
+  };
 
   // C#: a constructor — runs once when `new Player(scene)` is called.
   // It has the same name as the class and no return type.
@@ -58,10 +82,33 @@ class Player {
     y = thing.y;
     angle = thing.angle;
     fov = 2;
+    // Roguelike progress: every level gives 10 more health and 5 more candy.
+    maxHealth = 100 + 10 * Progress.Level;
+    health = maxHealth;
+    ammo = 20 + 5 * Progress.Level;
+  }
+
+  // Called by monsters and fireballs (and slime floors) when they hurt you.
+  public void TakeDamage(int amount) {
+    if (health <= 0) return;   // already dead
+    health = Math.Max(0, health - amount);
+    hurtTimer = Math.Min(30, hurtTimer + amount);   // bigger hits flash longer
+    Sounds.Play(health == 0 ? "DSPLDETH" : "DSPLPAIN");
   }
 
   // Called once per frame with the keys that are currently held.
   public void Update(InputState input) {
+    if (hurtTimer > 0) hurtTimer--;
+    if (pickupTimer > 0) pickupTimer--;
+    // --- Dead: no moving or shooting, the view sinks to the floor -----------
+    if (health <= 0) {
+      deadTimer++;
+      double floor = scene.sectors[sectorIdx].floorHeight;
+      height = Math.Max(floor + 8, floor + 41 - deadTimer * 2);
+      return;
+    }
+    // Remember where we started, to see if this frame's move crosses an exit line.
+    double oldX = x, oldY = y;
     // --- Step A: forward / back -------------------------------------------
     // dx, dy = which direction to move this frame. Start at "not moving".
     double dx = 0, dy = 0;
@@ -136,8 +183,13 @@ class Player {
       // Move first, even if that puts us a little inside a wall's radius...
       x += dx / len * speed;
       y += dy / len * speed;
-      // ...then shove ourselves back out. See PushOutOfWalls below.
-      PushOutOfWalls();
+      // ...then shove ourselves back out: first out of monsters, then out of
+      // walls (walls go last so a monster can never push us into one).
+      // See PushApart and PushOutOfWalls below.
+      foreach (var monster in scene.monsters) {
+        if (monster.Solid) PushApart(ref x, ref y, radius + monster.Radius, monster.X, monster.Y);
+      }
+      PushOutOfWalls(scene, ref x, ref y, radius, scene.sectors[sectorIdx].floorHeight);
     }
 
     // --- Look up / down (R / F) ---------------------------------------------
@@ -186,8 +238,99 @@ class Player {
       fireCooldown = 12;
       // Launch a candy from just below eye level, flying the way we face.
       // It's added to the scene, which moves it every frame (see Projectile.cs).
-      // ponytail: flies flat and ignores looking up/down; aim with vertAngle once there are enemies to hit.
-      scene.projectiles.Add(new Projectile(x, y, height - 8, losDx, losDy));
+      // Aiming up/down: looking up by vertAngle moves the horizon down by
+      // height × vertAngle / fov pixels, and one map unit away is width / fov
+      // pixels wide, so the middle of the screen climbs 200/320 × vertAngle
+      // units per unit forward. The candy flies at that slope and goes where
+      // the middle of the screen points.
+      double slope = 0.625 * vertAngle;
+      // Placeholder picture: Doom's blue health bonus (BON1), until the candy is drawn.
+      var candy = scene.Anim("BON1", "ABCD");
+      scene.projectiles.Add(new Projectile(x, y, height - 8, losDx, losDy, slope,
+        20, Random.Shared.Next(10, 21), true, candy));
+      Sounds.Play("DSPISTOL", 0.5);
+    }
+
+    // --- Step F: hug (melee) ------------------------------------------------
+    // Hits the first live monster within reach that's roughly in front of us:
+    // the arrow to it, made length 1, must point within ~45° of where we face
+    // (dot product above 0.7).
+    if (hugCooldown > 0) hugCooldown--;
+    if (input.hug && hugCooldown == 0) {
+      hugCooldown = 15;
+      Sounds.Play("DSPUNCH", 0.6);
+      foreach (var monster in scene.monsters) {
+        if (!monster.Solid) continue;
+        double dx2 = monster.X - x, dy2 = monster.Y - y;
+        double dist = Math.Sqrt(dx2 * dx2 + dy2 * dy2);
+        if (dist > Monster.meleeRange + monster.Radius) continue;
+        if ((dx2 * losDx + dy2 * losDy) / dist < 0.7) continue;
+        monster.TakeDamage(Random.Shared.Next(10, 21), this);
+        break;
+      }
+    }
+
+    // --- Step G: exits --------------------------------------------------------
+    // Line types from Doom map editors: 11 = exit switch, 51 = secret exit
+    // switch (you press E at them), 52 = exit line, 124 = secret exit line
+    // (you walk over them).
+    foreach (var line in scene.linedefs) {
+      if (line.lineType == 52 || line.lineType == 124) {
+        if (scene.Crosses(line, oldX, oldY, x, y, out _)) exited = true;
+      } else if (input.use && (line.lineType == 11 || line.lineType == 51)) {
+        // Close enough (64 units, Doom's reach) and in front of us?
+        var a = scene.vertexes[line.startVertexIdx];
+        var b = scene.vertexes[line.endVertexIdx];
+        var (closestX, closestY) = ClosestPointOnWall(a.x, a.y, b.x, b.y, x, y);
+        double toX = closestX - x, toY = closestY - y;
+        if (toX * toX + toY * toY < 64 * 64 && toX * losDx + toY * losDy > 0) {
+          Sounds.Play("DSSWTCHX");
+          exited = true;
+        }
+      }
+    }
+
+    // --- Step H: pick things up -----------------------------------------------
+    // Walk within 32 units of an item to take it, but only if it helps:
+    // health when you're hurt, candy when you're not full.
+    for (int i = 0; i < scene.mapThingCount; i++) {
+      ref var thing = ref scene.things[i];
+      // C#: `out var item` fills `item` if the type is in the table.
+      if (thing.hidden || !pickups.TryGetValue(thing.type, out var item)) continue;
+      double dx2 = thing.x - x, dy2 = thing.y - y;
+      if (dx2 * dx2 + dy2 * dy2 > 32 * 32) continue;
+      if (item.health > 0 && health < maxHealth) {
+        health = Math.Min(maxHealth, health + item.health);
+      } else if (item.ammo > 0 && ammo < maxAmmo) {
+        ammo = Math.Min(maxAmmo, ammo + item.ammo);
+      } else {
+        continue;
+      }
+      thing.hidden = true;   // gone from the map
+      pickupTimer = 6;
+      Sounds.Play("DSITEMUP");
+    }
+
+    // --- Step I: slime and lava floors ----------------------------------------
+    // Doom sector types 7, 5 and 16 (and 4, which also blinks) hurt 5, 10 or 20
+    // every 32 frames (about once a second) while you stand in them.
+    if (scene.frameCount % 32 == 0) {
+      // C#: a switch expression with `or` patterns; `_` = anything else.
+      int burn = sector.type switch { 7 => 5, 5 => 10, 16 or 4 => 20, _ => 0 };
+      if (burn > 0) TakeDamage(burn);
+    }
+  }
+
+  // Pushes point (x, y) straight away from (otherX, otherY) until they're at
+  // least minDist apart: two circles that bump instead of overlapping.
+  // Used for you vs. monsters and monsters vs. each other.
+  // C#: `ref double x` means the method changes the caller's variable itself.
+  public static void PushApart(ref double x, ref double y, double minDist, double otherX, double otherY) {
+    double awayX = x - otherX, awayY = y - otherY;
+    double dist = Math.Sqrt(awayX * awayX + awayY * awayY);
+    if (dist < minDist && dist > 0) {
+      x += awayX / dist * (minDist - dist);
+      y += awayY / dist * (minDist - dist);
     }
   }
 
@@ -209,8 +352,11 @@ class Player {
   // ponytail: one pass over the walls; in a sharp (< 90°) corner one push can
   // nudge you into the other wall for a frame. Loop twice if that ever shows.
   // ponytail: if speed ever goes above radius, fast moves could skip walls; add a crossing test then.
-  // C#: `void` = this method doesn't return anything. No `public`, so only Player can call it.
-  void PushOutOfWalls() {
+  // It's `static` with the position passed in by `ref`, so monsters use it too
+  // (with their own radius and floor). myFloor = the floor you're standing on,
+  // to decide whether a step is too high.
+  // C#: `void` = this method doesn't return anything.
+  public static void PushOutOfWalls(Scene scene, ref double x, ref double y, double radius, double myFloor) {
     // C#: foreach runs the block once for every item in the array.
     foreach (var line in scene.linedefs) {
       // 1. two-sided lines (backSidedefIdx is -1 when there's no back side) are
@@ -229,7 +375,6 @@ class Player {
         var back  = scene.sectors[scene.sidedefs[line.backSidedefIdx].sectorIdx];
         double openBottom = Math.Max(front.floorHeight, back.floorHeight);
         double openTop    = Math.Min(front.ceilingHeight, back.ceilingHeight);
-        double myFloor = scene.sectors[sectorIdx].floorHeight;
         bool tooHighToStep = openBottom - myFloor > 24;
         bool tooShort      = openTop - openBottom < 56;
 
@@ -285,4 +430,23 @@ class Player {
     // Start at a and walk t of the way along the wall.
     return (ax + t * wallX, ay + t * wallY);
   }
+}
+
+// Roguelike progress that survives dying and quitting: experience points,
+// earned by killing monsters and saved to save.txt next to the game.
+// Every 100 XP is one level, and each level makes the next run start stronger
+// (see the Player constructor).
+// ponytail: XP → health and candy is a stand-in until the team settles what
+// carries over (ROADMAP open question 3).
+// C#: a `static class` has no objects; you use it directly, as Progress.xp.
+static class Progress {
+  static string path = System.IO.Path.Join(AppContext.BaseDirectory, "save.txt");
+  public static int xp;
+  public static int Level => xp / 100;
+  // C#: a static constructor runs once, the first time Progress is used.
+  // int.TryParse leaves xp at 0 if the file is missing or garbled.
+  static Progress() {
+    if (System.IO.File.Exists(path)) int.TryParse(System.IO.File.ReadAllText(path), out xp);
+  }
+  public static void Save() => System.IO.File.WriteAllText(path, xp.ToString());
 }

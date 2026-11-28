@@ -51,6 +51,15 @@ class Scene {
   // it grows and shrinks as you fire and they hit walls. Loading a new map makes
   // a new Scene, so leftover projectiles vanish with the old map.
   public List<Projectile> projectiles = [];
+  // Monsters on this map, alive or dead (see Monster.cs).
+  public List<Monster> monsters = [];
+  // things[0 .. mapThingCount) come from the map file. After them come
+  // projectileSlots empty slots that LinkThings fills with the flying projectiles.
+  // ponytail: at most 64 projectiles are drawn at once; raise it if a fight ever needs more.
+  public int mapThingCount;
+  const int projectileSlots = 64;
+  // Kept so sprites for new animations can still be loaded after the map is.
+  WadReader wad;
   public static ShortString NO_TEXTURE = "-";
   public static ShortString SKY_TEXTURE = "F_SKY1";
   // Sins[a] = sin(a degrees), precomputed once. Has 450 entries so that
@@ -69,6 +78,7 @@ class Scene {
     // Read each map list from the WAD.
     // C#: ReadMap<Vertex> is a "generic" method: the <Vertex> part tells one
     // method which type to read, so it doesn't need a separate copy per type.
+    this.wad = wad;
     vertexes = wad.ReadMap<Vertex>(mapName);
     linedefs = wad.ReadMap<Linedef>(mapName);
     sidedefs = wad.ReadMap<Sidedef>(mapName);
@@ -150,61 +160,23 @@ class Scene {
       segment.invLength = invLength;
     }
 
-    // Put each thing (monster, item...) into the BSP tree, in the smallest node
-    // or subsector that fully contains its sprite, so the renderer finds things
-    // while walking the tree. Things are stored as linked lists
-    // (firstThingIdx → nextThingIdx → ...).
-    // NOTE: things never move after this. Moving monsters will need to be
-    // removed and re-inserted here, or tracked another way.
-    Dictionary<short, double> radiiByThingType = [];
+    // Hide things that aren't on the hardest difficulty, or are only in
+    // multiplayer, plus the player starts (types 1-4: that's you, not a sprite).
+    // C#: `0b10100` is a number written in binary; `&` keeps only those bits.
     for (int i = 0; i < things.Length; i++) {
       ref var thing = ref things[i];
-      // Skip things not shown on the hardest difficulty, or only in multiplayer.
-      // C#: `0b10100` is a number written in binary; `&` keeps only those bits.
-      if ((thing.flags & 0b10100) != 0b00100) continue;
-      if (!ThingType.Data.TryGetValue(thing.type, out var typeData)) continue;
-      thing.sectorIdx = FindSectorIdx(thing.x, thing.y);
-      if (!radiiByThingType.TryGetValue(thing.type, out double radius)) {
-        radius = 0;
-        foreach (var spritesForAngle in typeData.sprites) {
-          foreach (var (spriteName, _) in spritesForAngle) {
-            if (!sprites.TryGetValue(spriteName, out var sprite)) {
-              sprites[spriteName] = sprite = wad.ReadSprite(spriteName);
-            }
-            radius = Math.Max(radius, sprite.width);
-          }
-        }
-        radius /= 2;
-        radiiByThingType[thing.type] = radius;
-      }
-      int nodeIdx = nodes.Length - 1;
-      while (true) {
-        ref var node = ref nodes[nodeIdx];
-        double dist = (thing.x - node.x) * node.dy - (thing.y - node.y) * node.dx;
-        bool fullyInsideChildBox = Math.Abs(dist) >= radius;
-        if (fullyInsideChildBox) {
-          var childBox = dist > 0 ? node.rightBox : node.leftBox;
-          fullyInsideChildBox = 
-            thing.y <= childBox.top - radius &&
-            thing.y >= childBox.bottom + radius &&
-            thing.x <= childBox.right - radius &&
-            thing.x >= childBox.left + radius;
-        }
-        if (!fullyInsideChildBox) {
-          thing.nextThingIdx = node.firstThingIdx;
-          node.firstThingIdx = i;
-          break;
-        }
-        var childRef = dist > 0 ? node.rightRef : node.leftRef;
-        if (!childRef.isNode) {
-          ref var subsector = ref subsectors[childRef.childIdx];
-          thing.nextThingIdx = subsector.firstThingIdx;
-          subsector.firstThingIdx = i;
-          break;
-        }
-        nodeIdx = childRef.childIdx;
-      }
-    } 
+      thing.hidden = (thing.flags & 0b10100) != 0b00100 || thing.type <= 4;
+    }
+    // Every monster on the map gets a Monster object that moves its thing (Monster.cs).
+    for (int i = 0; i < things.Length; i++) {
+      if (things[i].hidden || !Monster.Kinds.TryGetValue(things[i].type, out var kind)) continue;
+      monsters.Add(new Monster(this, i, kind));
+    }
+    // Spare thing slots at the end of the array for projectiles, so the
+    // renderer can draw them like any other sprite (see LinkThings).
+    mapThingCount = things.Length;
+    Array.Resize(ref things, mapThingCount + projectileSlots);
+    LinkThings();
     // Load every wall texture this map uses (plus every frame of animated ones).
     // Line type 48 = a wall that scrolls sideways.
     for (int i = 0; i < linedefs.Length; i++) {
@@ -289,6 +261,120 @@ class Scene {
     colormaps[12].CopyTo(spectreColormap, 0x200);
     colormaps[16].CopyTo(spectreColormap, 0x300);
   }
+  // Puts every visible thing into the BSP tree, in the smallest node or
+  // subsector that fully contains its sprite, so the renderer finds things
+  // while walking the tree. Things are stored as linked lists
+  // (firstThingIdx → nextThingIdx → ...).
+  // Runs once when the map loads and again every frame (from Update), because
+  // monsters and projectiles move: clearing every list and putting all ~150
+  // things back costs much less than drawing one frame.
+  void LinkThings() {
+    for (int i = 0; i < nodes.Length; i++) nodes[i].firstThingIdx = -1;
+    for (int i = 0; i < subsectors.Length; i++) subsectors[i].firstThingIdx = -1;
+    // Copy the flying projectiles into the spare slots; unused slots are hidden.
+    for (int i = 0; i < projectileSlots; i++) {
+      ref var slot = ref things[mapThingCount + i];
+      slot.hidden = i >= projectiles.Count;
+      if (slot.hidden) continue;
+      var p = projectiles[i];
+      (slot.x, slot.y, slot.z, slot.hasZ, slot.anim) = (p.x, p.y, p.z, true, p.sprite);
+      slot.animFrame = frameCount / 4 % p.sprite.sprites.Length;
+    }
+    for (int i = 0; i < things.Length; i++) {
+      ref var thing = ref things[i];
+      if (thing.hidden) continue;
+      // C#: `a ?? b` = a, unless a is null, then b.
+      var typeData = thing.anim ?? ThingType.Data.GetValueOrDefault(thing.type);
+      if (typeData == null) continue;
+      thing.sectorIdx = FindSectorIdx(thing.x, thing.y);
+      double radius = SpriteRadius(typeData);
+      int nodeIdx = nodes.Length - 1;
+      while (true) {
+        ref var node = ref nodes[nodeIdx];
+        double dist = (thing.x - node.x) * node.dy - (thing.y - node.y) * node.dx;
+        bool fullyInsideChildBox = Math.Abs(dist) >= radius;
+        if (fullyInsideChildBox) {
+          var childBox = dist > 0 ? node.rightBox : node.leftBox;
+          fullyInsideChildBox =
+            thing.y <= childBox.top - radius &&
+            thing.y >= childBox.bottom + radius &&
+            thing.x <= childBox.right - radius &&
+            thing.x >= childBox.left + radius;
+        }
+        if (!fullyInsideChildBox) {
+          thing.nextThingIdx = node.firstThingIdx;
+          node.firstThingIdx = i;
+          break;
+        }
+        var childRef = dist > 0 ? node.rightRef : node.leftRef;
+        if (!childRef.isNode) {
+          ref var subsector = ref subsectors[childRef.childIdx];
+          thing.nextThingIdx = subsector.firstThingIdx;
+          subsector.firstThingIdx = i;
+          break;
+        }
+        nodeIdx = childRef.childIdx;
+      }
+    }
+  }
+  // Half the width of the widest picture in an animation, loading the pictures
+  // the first time an animation is seen. Remembered per animation.
+  Dictionary<ThingType.DataEntry, double> spriteRadii = [];
+  double SpriteRadius(ThingType.DataEntry typeData) {
+    if (spriteRadii.TryGetValue(typeData, out double radius)) return radius;
+    foreach (var spritesForAngle in typeData.sprites) {
+      foreach (var (spriteName, _) in spritesForAngle) {
+        if (spriteName.value == 0) continue;   // an angle with no picture
+        if (!sprites.TryGetValue(spriteName, out var sprite)) {
+          sprites[spriteName] = sprite = wad.ReadSprite(spriteName);
+        }
+        radius = Math.Max(radius, sprite.width);
+      }
+    }
+    return spriteRadii[typeData] = radius / 2;
+  }
+  // An animation by sprite name and frame letters: Anim("TROO", "ABCD") is the
+  // imp walking. Built once per map and reused (see ThingType.Frames).
+  Dictionary<string, ThingType.DataEntry> anims = [];
+  public ThingType.DataEntry Anim(string prefix, string frames, bool transparent = false) {
+    string key = prefix + frames + transparent;
+    if (!anims.TryGetValue(key, out var anim)) {
+      anims[key] = anim = ThingType.Frames(wad, prefix, frames, transparent);
+    }
+    return anim;
+  }
+  // Does the path from (x1, y1) to (x2, y2) cross this linedef? If so, t says
+  // where: 0 = at the start of the path, 1 = at the end.
+  // Same cross-product trick as FindSectorIdx below: solve
+  // "start + t·path = a + u·wall" for t and u. Both between 0 and 1 = they cross.
+  public bool Crosses(in Linedef line, double x1, double y1, double x2, double y2, out double t) {
+    var a = vertexes[line.startVertexIdx];
+    var b = vertexes[line.endVertexIdx];
+    double dx = x2 - x1, dy = y2 - y1;
+    double ex = b.x - a.x, ey = b.y - a.y;
+    double denom = dx * ey - dy * ex;
+    t = ((a.x - x1) * ey - (a.y - y1) * ex) / denom;
+    double u = ((a.x - x1) * dy - (a.y - y1) * dx) / denom;
+    // denom == 0 means the lines are parallel; then t and u come out NaN or
+    // infinite and these comparisons are all false.
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+  }
+  // Line of sight: true if nothing blocks the straight line from point 1 to
+  // point 2 (z = height). Solid walls always block. An opening blocks if the
+  // line passes it below the higher floor or above the lower ceiling.
+  // Monsters use it to spot you and to aim.
+  public bool CanSee(double x1, double y1, double z1, double x2, double y2, double z2) {
+    foreach (var line in linedefs) {
+      if (!Crosses(line, x1, y1, x2, y2, out double t)) continue;
+      if (line.backSidedefIdx == -1) return false;
+      var front = sectors[sidedefs[line.frontSidedefIdx].sectorIdx];
+      var back  = sectors[sidedefs[line.backSidedefIdx].sectorIdx];
+      double z = z1 + t * (z2 - z1);   // height of the sight line where it crosses
+      if (z <= Math.Max(front.floorHeight, back.floorHeight)) return false;
+      if (z >= Math.Min(front.ceilingHeight, back.ceilingHeight)) return false;
+    }
+    return true;
+  }
   // Returns the index of the sector (room) containing point (x, y).
   // The BSP tree splits the map in two with a line at every node. Starting at
   // the root (the last node), check which side of the node's line the point is
@@ -310,9 +396,9 @@ class Scene {
     int segmentIdx = subsectors[childIdx].firstSegIdx;
     return segments[segmentIdx].frontSectorIdx;
   }  
-  // Called once per frame: projectiles, doors (the E key), light effects,
-  // scrolling walls and animated textures.
-  public void Update(InputState input) {
+  // Called once per frame: monsters, projectiles, doors (the E key), light
+  // effects, scrolling walls and animated textures.
+  public void Update(InputState input, Player player) {
     // Doors: a closed door is a sector whose floor == ceiling. E opens all of
     // them at once (and lowers lifts); pressing E
     // again puts them back.
@@ -323,7 +409,8 @@ class Scene {
     // C#: RemoveAll calls the lambda on each item and removes it when the lambda
     // returns true. `!p.Update(this)` is true once Update says "I'm done".
     // `this` = this Scene.
-    projectiles.RemoveAll(p => !p.Update(this));
+    foreach (var monster in monsters) monster.Update(player);
+    projectiles.RemoveAll(p => !p.Update(this, player));
     if (doorSectors != null && !input.doorsOpen) {
       foreach (var (liftIdx, initialHeight) in doorSectors) {
         ref var sector = ref sectors[liftIdx];
@@ -423,5 +510,7 @@ class Scene {
         }
       }
     }
+    // Things moved: put them back in the BSP tree for this frame's drawing.
+    LinkThings();
   }
 }

@@ -94,11 +94,19 @@ game yet:
 
 - **Has:** BSP rendering, sprites, WAD/PWAD loading, map switching, WASD + mouse look, wall
   collision (solid walls, steps up to 24, closed doors). Slingshot: placeholder weapon sprite
-  (`art/sprites/slingshot/`), firing uses candy ammo, and projectiles fly until they hit a wall
-  (shown as yellow dots on the Tab map). HUD text for health and ammo.
-- **Missing:** projectiles drawn in the 3D view (needs moving things, comes with enemies), the
-  hug, the HUD face, enemy AI, health/damage, pickups, level exits, death/restart,
-  meta-progression saves, sound.
+  (`art/sprites/slingshot/`), candy ammo, aim up/down, projectiles drawn in the 3D view (Doom's
+  health-bonus sprite as a stand-in candy). Hug (melee). Moving things (things are re-linked
+  into the BSP tree every frame). Enemy AI in `Monster.cs`: idle → chase → attack → pain → die,
+  with Doom's monsters as stand-ins (zombie and sergeant shoot, imp and baron throw fireballs,
+  demon bites). Player damage (monsters, fireballs, slime floors), death, and restart from
+  floor 1. Pickups (health items, any ammo = candy). Level exits (switches and exit lines) →
+  next map, and "you win" after the last one. XP saved to `save.txt`; each 100 XP = +10 max
+  health and +5 starting candy. HUD: health, candy, XP, a placeholder face, red/yellow
+  flashes. Sound effects read from the WAD (`Sounds.cs`).
+- **Missing:** real doors and lifts that open with "use" (E still opens every door at once),
+  monster path finding (they walk straight at you), the bubble blower and other weapons,
+  throwables, the slip system, our own art and sounds (everything above uses doom1.wad
+  stand-ins), the real HUD portrait.
 
 Charles builds this version's floors as Doom maps in **Ultimate Doom Builder** (or SLADE), loaded
 as a PWAD. The engine already loads PWADs: `dotnet run -- 0 floors.wad`.
