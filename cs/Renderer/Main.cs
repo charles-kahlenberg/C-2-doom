@@ -137,7 +137,9 @@ partial class Renderer {
   }
   public void Update(InputState input) {
     noblock = input.noblock;
-    fullbright = input.fullbright;
+    // The cute world is a drawing on paper: it ignores room lighting so the paper
+    // stays white. The real world keeps Doom's dark rooms.
+    fullbright = input.fullbright || Scene.cute;
     projDist = canvasWidth / player.fov;
     invDist = player.fov / canvasWidth;
     horizon = canvasHeight * (0.5 + player.vertAngle / player.fov) - 0.5;

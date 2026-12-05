@@ -2,6 +2,8 @@
 // Sounds.cs — plays sound effects stored in the WAD (lumps named DS..., like
 // DSPISTOL). Doom's sounds are placeholders until we have our own: a PWAD
 // with lumps of the same names replaces them with no code change.
+// Like the art, every sound has a real and a cute version: while Scene.cute
+// is on, the same name is read from cute.wad instead.
 //
 // Doom stores a sound as an 8-byte header (format 3, sample rate, sample count)
 // followed by the raw samples: one byte each, 0-255, silence = 128. Raylib
@@ -13,21 +15,24 @@ using System.IO;
 using Raylib_cs;
 
 static class Sounds {
-  static WadReader wad;   // null until Init: then Play does nothing (no audio)
+  static WadReader wad, cuteWad;   // null until Init: then Play does nothing (no audio)
   // Each sound is loaded the first time it's played, then reused.
   // `Sound?` can also be null: the WAD has no sound by that name.
-  static Dictionary<string, Sound?> loaded = [];
+  // The key is (name, cute) so the real and cute versions are kept apart.
+  static Dictionary<(string, bool), Sound?> loaded = [];
 
-  public static void Init(WadReader wadReader) {
-    wad = wadReader;
+  public static void Init(WadReader realWadReader, WadReader cuteWadReader) {
+    wad = realWadReader;
+    cuteWad = cuteWadReader;
     Raylib.InitAudioDevice();
   }
 
   // volume: 1 = full, 0 or less = don't bother playing it.
   public static void Play(string name, double volume = 1) {
     if (wad == null || volume <= 0) return;
-    if (!loaded.TryGetValue(name, out var sound)) {
-      loaded[name] = sound = Load(name);
+    var key = (name, Scene.cute);
+    if (!loaded.TryGetValue(key, out var sound)) {
+      loaded[key] = sound = Load(Scene.cute ? cuteWad : wad, name);
     }
     // C#: `is Sound s` = "if it isn't null, call it s".
     if (sound is not Sound s) return;
@@ -35,7 +40,7 @@ static class Sounds {
     Raylib.PlaySound(s);
   }
 
-  static Sound? Load(string name) {
+  static Sound? Load(WadReader wad, string name) {
     byte[] lump = wad.ReadLump(name);
     if (lump == null || lump.Length < 8 || BitConverter.ToUInt16(lump, 0) != 3) return null;
     int sampleRate = BitConverter.ToUInt16(lump, 2);

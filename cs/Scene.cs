@@ -26,18 +26,26 @@ class Scene {
   public Sector[] sectors;
   public Segment[] segments;
   public Thing[] things;
-  // Images used by this map, looked up by their 8-letter name.
-  // C#: Dictionary<Key, Value> maps keys to values, like a phone book.
-  // `= []` creates it empty.
-  public Dictionary<ShortString, Picture> floaters = [];
-  public Dictionary<ShortString, Picture> sprites = [];
-  public Dictionary<ShortString, byte[]> flatTexs = [];
-  public Dictionary<ShortString, Texture> wallTexs = [];
+  // Images used by this map, looked up by their 8-letter name. Every image is
+  // loaded twice, once per world (see ArtSet at the bottom of this file):
+  // `real` (Doom's own art: what's really there) and `cuteArt` (the kid's
+  // drawing the player's brain shows them, from cute.wad).
+  // `Scene.cute` picks which one gets drawn; the renderer just asks for
+  // scene.wallTexs etc. and never knows there are two.
+  // C#: `=>` here makes a read-only "property": it looks like a field, but runs
+  // that expression every time it's read.
+  public static bool cute;   // V flips it for now; later the slip system will
+  public ArtSet real, cuteArt;
+  ArtSet art => cute ? cuteArt : real;
+  public Dictionary<ShortString, Picture> floaters => art.floaters;
+  public Dictionary<ShortString, Picture> sprites => art.sprites;
+  public Dictionary<ShortString, byte[]> flatTexs => art.flatTexs;
+  public Dictionary<ShortString, Texture> wallTexs => art.wallTexs;
+  public Texture skyTexture => art.skyTexture;
   enum TextureLocation { Upper, Lower, Middle }
   record struct TextureReference(int index, TextureLocation location);
   HashSet<TextureReference> animatedWalls = [], animatedFlats = [];
   HashSet<int> scrollingWalls = [];
-  public Texture skyTexture;
   // Lighting: colormaps[0] is full brightness ... colormaps[31] is darkest.
   // Each one maps a palette index to a darker palette index. This is how Doom
   // darkens things with only 256 colors.
@@ -58,8 +66,6 @@ class Scene {
   // ponytail: at most 64 projectiles are drawn at once; raise it if a fight ever needs more.
   public int mapThingCount;
   const int projectileSlots = 64;
-  // Kept so sprites for new animations can still be loaded after the map is.
-  WadReader wad;
   public static ShortString NO_TEXTURE = "-";
   public static ShortString SKY_TEXTURE = "F_SKY1";
   // Sins[a] = sin(a degrees), precomputed once. Has 450 entries so that
@@ -74,11 +80,13 @@ class Scene {
     }
   }
   // Loads map `mapName` from the WAD and precomputes everything the renderer needs.
-  public Scene(WadReader wad, ShortString mapName, ShortString skyTexture) {
+  // The map itself always comes from `wad`; `cuteWad` only supplies the cute art.
+  public Scene(WadReader wad, WadReader cuteWad, ShortString mapName, ShortString skyTexture) {
     // Read each map list from the WAD.
     // C#: ReadMap<Vertex> is a "generic" method: the <Vertex> part tells one
     // method which type to read, so it doesn't need a separate copy per type.
-    this.wad = wad;
+    real = new ArtSet(wad);
+    cuteArt = new ArtSet(cuteWad);
     vertexes = wad.ReadMap<Vertex>(mapName);
     linedefs = wad.ReadMap<Linedef>(mapName);
     sidedefs = wad.ReadMap<Sidedef>(mapName);
@@ -210,11 +218,13 @@ class Scene {
       }
       do {
         if (isFloater) {
-          if (floaters.ContainsKey(name)) break;
-          floaters[name] = wad.ReadFloater(name);
+          if (real.floaters.ContainsKey(name)) break;
+          real.floaters[name] = real.wad.ReadFloater(name);
+          cuteArt.floaters[name] = cuteArt.wad.ReadFloater(name);
         } else {
-          if (wallTexs.ContainsKey(name)) break;
-          wallTexs[name] = wad.ReadTexture(name);
+          if (real.wallTexs.ContainsKey(name)) break;
+          real.wallTexs[name] = real.wad.ReadTexture(name);
+          cuteArt.wallTexs[name] = cuteArt.wad.ReadTexture(name);
         }
       } while (AnimatedTextures.Walls.TryGetValue(name, out name));
     }
@@ -231,8 +241,9 @@ class Scene {
         animatedFlats.Add(new(sectorIdx, location));
       }
       do {
-        if (flatTexs.ContainsKey(name)) break;
-        flatTexs[name] = name != NO_TEXTURE ? wad.ReadFlat(name) : new byte[64 * 64];
+        if (real.flatTexs.ContainsKey(name)) break;
+        real.flatTexs[name] = name != NO_TEXTURE ? real.wad.ReadFlat(name) : new byte[64 * 64];
+        cuteArt.flatTexs[name] = name != NO_TEXTURE ? cuteArt.wad.ReadFlat(name) : new byte[64 * 64];
       } while (AnimatedTextures.Flats.TryGetValue(name, out name));
     }
 
@@ -252,9 +263,13 @@ class Scene {
     }
 
     // Sky, lighting tables, and a special colormap for the see-through Spectre monster.
-    this.skyTexture = wad.ReadTexture(skyTexture);
+    // Both worlds share the palette and lighting tables (art/palette/), so the
+    // colormaps come from the real WAD only.
+    real.skyTexture = real.wad.ReadTexture(skyTexture);
+    cuteArt.skyTexture = cuteArt.wad.ReadTexture(skyTexture);
     colormaps = wad.ReadColormaps();
-    wad.Cleanup();
+    real.wad.Cleanup();
+    cuteArt.wad.Cleanup();
     spectreColormap = new byte[0x400];
     colormaps[4].CopyTo(spectreColormap, 0);
     colormaps[8].CopyTo(spectreColormap, 0x100);
@@ -325,10 +340,12 @@ class Scene {
     foreach (var spritesForAngle in typeData.sprites) {
       foreach (var (spriteName, _) in spritesForAngle) {
         if (spriteName.value == 0) continue;   // an angle with no picture
-        if (!sprites.TryGetValue(spriteName, out var sprite)) {
-          sprites[spriteName] = sprite = wad.ReadSprite(spriteName);
+        if (!real.sprites.ContainsKey(spriteName)) {
+          real.sprites[spriteName] = real.wad.ReadSprite(spriteName);
+          cuteArt.sprites[spriteName] = cuteArt.wad.ReadSprite(spriteName);
         }
-        radius = Math.Max(radius, sprite.width);
+        // The wider of the two looks, so neither gets cut off at a BSP edge.
+        radius = Math.Max(radius, Math.Max(real.sprites[spriteName].width, cuteArt.sprites[spriteName].width));
       }
     }
     return spriteRadii[typeData] = radius / 2;
@@ -339,7 +356,7 @@ class Scene {
   public ThingType.DataEntry Anim(string prefix, string frames, bool transparent = false) {
     string key = prefix + frames + transparent;
     if (!anims.TryGetValue(key, out var anim)) {
-      anims[key] = anim = ThingType.Frames(wad, prefix, frames, transparent);
+      anims[key] = anim = ThingType.Frames(real.wad, prefix, frames, transparent);
     }
     return anim;
   }
@@ -513,4 +530,15 @@ class Scene {
     // Things moved: put them back in the BSP tree for this frame's drawing.
     LinkThings();
   }
+}
+// One world's full set of images for a map: every wall, floor, sprite and the
+// sky. The real and cute sets use the same names (cute.wad replaces lumps by
+// name), so swapping sets swaps every image at once.
+class ArtSet(WadReader wad) {
+  public WadReader wad = wad;
+  public Dictionary<ShortString, Picture> floaters = [];
+  public Dictionary<ShortString, Picture> sprites = [];
+  public Dictionary<ShortString, byte[]> flatTexs = [];
+  public Dictionary<ShortString, Texture> wallTexs = [];
+  public Texture skyTexture;
 }

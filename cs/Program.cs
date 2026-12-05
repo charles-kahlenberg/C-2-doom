@@ -73,6 +73,12 @@ var wad = new WadReader(OpenWad(doomVersion switch {
 foreach (string arg in args.Skip(1)) {
   wad = new WadReader(OpenWad(arg), wad);
 }
+// Everything above is the REAL world. The CUTE world (the kid's drawing the
+// player's brain shows them, see ROADMAP "Two art styles") comes from
+// cute.wad: lumps with the same names, layered on top, so anything it doesn't
+// replace stays real. Right now it's all placeholders made by
+// tools/make_placeholder_cute.py.
+var cuteWad = new WadReader(OpenWad("cute.wad"), wad);
 
 // ---------------------------------------------------------------------------
 // 2. Load the first map
@@ -84,7 +90,7 @@ string firstMap = doomVersion == 2 ? "MAP01" : "E1M1";
 string mapName = firstMap;
 string skyTexture = "SKY1";
 // Scene = everything about the current map: walls, rooms, monsters. See Scene.cs.
-var scene = new Scene(wad, mapName, skyTexture);
+var scene = new Scene(wad, cuteWad, mapName, skyTexture);
 
 // The renderer doesn't produce colors directly: every pixel is a number 0–255,
 // an index into the palette (Doom's 256 colors). The palette turns an index into
@@ -127,7 +133,7 @@ Raylib.SetWindowState(ConfigFlags.ResizableWindow | ConfigFlags.MaximizedWindow)
 // Doom ran at 35 frames per second, and all movement speeds assume that.
 Raylib.SetTargetFPS(35);
 // Sound effects come from the WAD too (see Sounds.cs).
-Sounds.Init(wad);
+Sounds.Init(wad, cuteWad);
 
 // canvas = a texture on the graphics card the size of our 320×200 image.
 // pixels = our copy of that image in normal memory, one uint color per pixel.
@@ -137,9 +143,23 @@ var pixels = new uint[renderers.width * renderers.height];
 // The weapon you hold, drawn on top of the 3D view (see drawWeaponAndHud).
 // Placeholder art for now: replace the PNGs in art/sprites/slingshot/ with the
 // real rendered frames and no code has to change.
+// Every frame has two looks: [0] = real, from art/sprites/<thing>_real/
+// (the crossbow), and [1] = cute, from art/sprites/<thing>/ (the slingshot).
 // Raylib loads a PNG straight onto the graphics card as a Texture2D.
-var slingshotIdle = Raylib.LoadTexture(FindFile("art/sprites/slingshot/idle_0.png"));
-var slingshotFire = Raylib.LoadTexture(FindFile("art/sprites/slingshot/fire_0.png"));
+// C#: `try { } catch { }` runs the catch part if the try part throws an error
+// (here: FindFile found no such file).
+Texture2D[] loadLooks(string thing, string frame) {
+  string cutePath = FindFile($"art/sprites/{thing}/{frame}.png");
+  string realPath;
+  try {
+    realPath = FindFile($"art/sprites/{thing}_real/{frame}.png");
+  } catch (Exception) {
+    realPath = cutePath;   // no real art yet: the same frame in both worlds
+  }
+  return [Raylib.LoadTexture(realPath), Raylib.LoadTexture(cutePath)];
+}
+var slingshotIdle = loadLooks("slingshot", "idle_0");
+var slingshotFire = loadLooks("slingshot", "fire_0");
 // C#: a function can return two values at once as a "tuple": (Vector2, float).
 // `var (position, scale) = ...` unpacks them into two variables.
 var (position, scale) = getPositionAndScale();
@@ -183,7 +203,7 @@ void loadMap(string name, bool keepStats) {
     skyTexture = "SKY" + mapName[1];
   }
   var oldPlayer = player;
-  scene = new Scene(wad, mapName, skyTexture);
+  scene = new Scene(wad, cuteWad, mapName, skyTexture);
   player = new Player(scene);
   if (keepStats) {
     player.health = oldPlayer.health;
@@ -216,6 +236,9 @@ while (!Raylib.WindowShouldClose()) {
   // Toggles. `x = !x` flips a bool: true → false, false → true.
   if (Raylib.IsKeyPressed(KeyboardKey.O)) {
     palette = palette == normalPalette ? overbrightPalette : normalPalette;
+  }
+  if (Raylib.IsKeyPressed(KeyboardKey.V)) {
+    Scene.cute = !Scene.cute;   // swap every texture, sprite and sound: real ↔ cute
   }
   if (Raylib.IsKeyPressed(KeyboardKey.Tab)) {
     showMap = !showMap;
@@ -423,8 +446,7 @@ while (!Raylib.WindowShouldClose()) {
 }
 // The loop ended (window closed): free the textures and close the window.
 Raylib.UnloadRenderTexture(canvas);
-Raylib.UnloadTexture(slingshotIdle);
-Raylib.UnloadTexture(slingshotFire);
+foreach (var texture in slingshotIdle.Concat(slingshotFire)) Raylib.UnloadTexture(texture);
 Sounds.Close();
 Raylib.CloseWindow();
 
@@ -491,7 +513,8 @@ void drawWeaponAndHud() {
   // Show the "fired" frame for the first half of the cooldown after a shot,
   // and kick the weapon down 4 Doom pixels for the first few frames.
   // C#: `cond ? a : b` picks a if cond is true, else b.
-  var sprite = player.fireCooldown > 6 ? slingshotFire : slingshotIdle;
+  int look = Scene.cute ? 1 : 0;   // which of the two looks: real or cute
+  var sprite = player.fireCooldown > 6 ? slingshotFire[look] : slingshotIdle[look];
   float kick = player.fireCooldown > 9 ? 4 : 0;
   // Hugging: the slingshot dips out of the way (placeholder until there are
   // hug frames). Dead: it's gone.
@@ -508,7 +531,8 @@ void drawWeaponAndHud() {
   int fontSize = (int)(10 * px);
   int textY = (int)(position.Y + 186 * px);
   hudText($"HEALTH {player.health}", (int)(position.X + 6 * px), textY, fontSize);
-  string ammoText = $"CANDY {player.ammo}";
+  // The candy for the slingshot is really crossbow bolts.
+  string ammoText = $"{(Scene.cute ? "CANDY" : "BOLTS")} {player.ammo}";
   // MeasureText = how wide the text will be, so it can end 6 Doom pixels from the right edge.
   hudText(ammoText, (int)(position.X + 314 * px) - Raylib.MeasureText(ammoText, fontSize), textY, fontSize);
   string xpText = $"XP {Progress.xp}  LV {Progress.Level}";
@@ -540,7 +564,10 @@ void drawWeaponAndHud() {
 // gets X eyes when you die. `center` and `r` (its radius) are in window pixels.
 void drawFace(Vector2 center, float r) {
   bool dead = player.health <= 0;
-  var skin = player.hurtTimer > 0 ? new Color(255, 120, 100, 255) : new Color(255, 220, 120, 255);
+  // Real world: a sickly gray face until the real portrait exists.
+  var skin =
+    player.hurtTimer > 0 ? new Color(255, 120, 100, 255) :
+    Scene.cute ? new Color(255, 220, 120, 255) : new Color(150, 150, 135, 255);
   Raylib.DrawCircleV(center, r, skin);
   Raylib.DrawCircleLinesV(center, r, Color.Black);
   float t = Math.Max(1, r / 8);   // line thickness

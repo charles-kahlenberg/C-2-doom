@@ -102,10 +102,16 @@ game yet:
   floor 1. Pickups (health items, any ammo = candy). Level exits (switches and exit lines) →
   next map, and "you win" after the last one. XP saved to `save.txt`; each 100 XP = +10 max
   health and +5 starting candy. HUD: health, candy, XP, a placeholder face, red/yellow
-  flashes. Sound effects read from the WAD (`Sounds.cs`).
+  flashes. Sound effects read from the WAD (`Sounds.cs`). Real ↔ cute flip on V (`Scene.cute`):
+  doom1.wad is the real world; in the cute world every wall, floor, sky, sprite and sound comes
+  from `cute.wad` instead (same lump names, layered on top), rooms ignore lighting so the paper
+  stays white, weapon frames come from `art/sprites/<thing>/` (real ones from `<thing>_real/`),
+  and the HUD changes to match. `cute.wad` is all placeholders made by
+  `tools/make_placeholder_cute.py` (kid's drawing: paper, ink lines, pencil scribbles, flowers;
+  pitched-up sounds). Replace its lumps with SLADE as the real cute art comes in.
 - **Missing:** real doors and lifts that open with "use" (E still opens every door at once),
   monster path finding (they walk straight at you), the bubble blower and other weapons,
-  throwables, the slip system, our own art and sounds (everything above uses doom1.wad
+  throwables, slip triggers (the flip exists, nothing calls it yet), our own art and sounds (everything above uses doom1.wad
   stand-ins), the real HUD portrait.
 
 Charles builds this version's floors as Doom maps in **Ultimate Doom Builder** (or SLADE), loaded

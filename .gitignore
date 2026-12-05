@@ -5,3 +5,4 @@ bin
 *.wad
 *.sln
 !doom1.wad
+!cute.wad
