@@ -2,14 +2,14 @@
 
 Independent-study Doom clone in C#. Based on [kfdf/fake-doom](https://github.com/kfdf/fake-doom) (MIT, see LICENSE).
 
-**AI assistance:** The explanatory comments in `cs/` (the `C#:` notes, section comments and
-file headers) were written with Claude (Anthropic's AI assistant) as a study aid. `ROADMAP.md`
-and the files in `art/palette/` were also drafted with Claude. The game code is written by the
-project authors, except the wall-collision code in `cs/Player.cs` (`PushOutOfWalls` and
-`ClosestPointOnWall`), which Claude wrote at Charles's request.
-The art and sound in `art/placeholder/` is procedurally drawn by the scripts in
-`tools/placeholders/` (no outside images or AI image models). It is all placeholder, to be
-replaced (see `art/placeholder/README.md`).
+**AI assistance:** Claude (Anthropic's AI assistant) helped with this project's placeholders and
+documentation.
+
+- **Placeholder art and sound:** `cute.wad` (converted from `doom1.wad`) and everything in
+  `art/placeholder/` (drawn from simple shapes, no outside images or AI image models) were made
+  with Claude, using the scripts in `tools/`. It is all placeholder, to be replaced.
+- **Documentation:** the explanatory comments in `cs/` (the `C#:` notes, section comments and file
+  headers), `ROADMAP.md` and the files in `art/palette/` were written or drafted with Claude.
 
 **Controls:** WASD to move (A/D strafe), mouse to look around. Left Shift for slow movement.
 Left click or Left Ctrl to fire (aim up and down with the mouse).
