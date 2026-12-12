@@ -40,7 +40,7 @@ class Player {
   // health       — shown on the HUD. Monsters, fireballs and slime take it away;
   //                at 0 you're dead (see TakeDamage).
   // maxHealth    — what you start with; grows with your level (see Progress).
-  // ammo         — candy left for the slingshot. Each shot uses one.
+  // ammo         — (below, with the weapons) how much of each ammo you carry.
   // fireCooldown — frames until you can fire again. Set to 12 on each shot and
   //                counted down by 1 every frame, so at most one shot every 12
   //                frames (about 3 a second). Program.cs also reads it to pick
@@ -49,24 +49,65 @@ class Player {
   // hurtTimer, pickupTimer — frames left of the red / yellow screen flash.
   // deadTimer    — frames since you died (Program.cs waits a second before
   //                letting you restart).
-  public int health, maxHealth, ammo, fireCooldown, hugCooldown, hurtTimer, pickupTimer, deadTimer;
-  const int maxAmmo = 200;
+  public int health, maxHealth, fireCooldown, hugCooldown, hurtTimer, pickupTimer, deadTimer;
+
+  // --- Weapons -----------------------------------------------------------
+  // Each weapon uses one kind of ammo; melee weapons use none.
+  // C#: an enum's values are numbers underneath (None = 0, Candy = 1, ...),
+  // so `ammo[(int)AmmoType.Candy]` picks the candy count out of the array.
+  public enum AmmoType { None, Candy, Bubbles, Water }
+  public int[] ammo = new int[4];
+  public static readonly int[] maxAmmo = [0, 200, 300, 100];
+  // One row per weapon, in number-key order (1 = hands, 2 = slingshot, ...).
+  //   folder       — art/sprites/<folder>/idle_0.png and fire_0.png (Program.cs)
+  //   cooldown     — frames between shots or swings
+  //   melee        — hits whoever is right in front of you instead of firing
+  //   damage       — each hit does a random amount from minDamage to maxDamage
+  //   speed        — how fast the projectile flies (map units per frame)
+  //   pellets      — projectiles per shot, fanned out a little (the soaker sprays)
+  //   sprite, frames — the projectile's picture (see Scene.Anim)
+  // ponytail: water balloon, glow stick and throwable melee aren't here yet;
+  // they need an arc and a splash (see ROADMAP).
+  public record Weapon(string name, string folder, AmmoType ammoType, int cooldown, bool melee,
+    int minDamage, int maxDamage, double speed, int pellets, string sprite, string frames, string sound);
+  public static readonly Weapon[] Weapons = [
+    new("HANDS",         "hands",        AmmoType.None,    15, true,  10, 20, 0,  1, null,   null,   "DSPUNCH"),
+    new("SLINGSHOT",     "slingshot",    AmmoType.Candy,   12, false, 10, 20, 20, 1, "BON1", "ABCD", "DSPISTOL"),
+    new("CANDY CANE",    "candycane",    AmmoType.None,    18, true,  25, 45, 0,  1, null,   null,   "DSCANE"),
+    new("BUBBLE BLOWER", "bubbleblower", AmmoType.Bubbles,  4, false,  4,  8, 14, 1, "BUBL", "AB",   "DSBUBBLE"),
+    new("SUPER SOAKER",  "supersoaker",  AmmoType.Water,   20, false,  5, 10, 18, 5, "DROP", "A",    "DSSQUIRT"),
+  ];
+  public int weapon = 1;                                          // index into Weapons: start with the slingshot
+  public bool[] hasWeapon = [true, true, false, false, false];    // hands and slingshot from the start
+  public Weapon CurrentWeapon => Weapons[weapon];
+  // Ammo left for the weapon in your hands (-1 = it needs none).
+  public int CurrentAmmo => CurrentWeapon.ammoType == AmmoType.None ? -1 : ammo[(int)CurrentWeapon.ammoType];
+  // Switch weapons (number keys, mouse wheel). Ignored for ones you don't have.
+  public void SelectWeapon(int idx) {
+    if (idx < 0 || idx >= Weapons.Length || !hasWeapon[idx] || idx == weapon) return;
+    weapon = idx;
+    fireCooldown = 6;   // a short pause while you swap
+  }
 
   // Set when you use an exit switch or walk over an exit line; Program.cs
   // then loads the next floor.
   public bool exited;
 
-  // What each item on the map gives you, by Doom thing type number.
-  // Health items: stimpack, medikit, health bonus, soulsphere.
-  // Everything else (Doom's ammo, backpack and weapons) counts as candy for now.
-  // ponytail: one candy ammo type; give the bubble blower its own when it exists.
-  // C#: `(int health, int ammo)` is a tuple with named parts.
-  static Dictionary<int, (int health, int ammo)> pickups = new() {
-    [2011] = (10, 0), [2012] = (25, 0), [2014] = (1, 0), [2013] = (100, 0),
-    [2007] = (0, 5), [2048] = (0, 25), [2008] = (0, 5), [2049] = (0, 25),
-    [2010] = (0, 5), [2046] = (0, 25), [2047] = (0, 10), [17] = (0, 40),
-    [8] = (0, 20), [2001] = (0, 10), [2002] = (0, 10), [2003] = (0, 10),
-    [2004] = (0, 10), [2005] = (0, 10), [2006] = (0, 10),
+  // What each item on the map gives you, by Doom thing type number: health,
+  // some ammo of one kind, and maybe a weapon (an index into Weapons, -1 = none).
+  // Doom's weapon pickups stand in for ours until the floors are built:
+  // shotgun = super soaker, chaingun = bubble blower, chainsaw = candy cane.
+  // C#: `(int health, ...)` is a tuple with named parts.
+  static Dictionary<int, (int health, AmmoType type, int amount, int weapon)> pickups = new() {
+    [2011] = (10, 0, 0, -1), [2012] = (25, 0, 0, -1), [2014] = (1, 0, 0, -1), [2013] = (100, 0, 0, -1),
+    [2007] = (0, AmmoType.Candy, 5, -1),    [2048] = (0, AmmoType.Candy, 25, -1),     // candy bag, candy jar
+    [2008] = (0, AmmoType.Bubbles, 10, -1), [2049] = (0, AmmoType.Bubbles, 40, -1),   // soap bottle, jug
+    [2047] = (0, AmmoType.Water, 10, -1),   [17] = (0, AmmoType.Water, 40, -1),       // water bottle, jug
+    [2010] = (0, AmmoType.Candy, 5, -1),    [2046] = (0, AmmoType.Candy, 25, -1),     // balloons later
+    [8] = (0, AmmoType.Candy, 20, -1),      [2006] = (0, AmmoType.Candy, 40, -1),
+    [2001] = (0, AmmoType.Water, 20, 4),    [2002] = (0, AmmoType.Bubbles, 40, 3),
+    [2005] = (0, 0, 0, 2),                  [2003] = (0, AmmoType.Candy, 10, -1),
+    [2004] = (0, AmmoType.Candy, 10, -1),
   };
 
   // C#: a constructor — runs once when `new Player(scene)` is called.
@@ -85,7 +126,7 @@ class Player {
     // Roguelike progress: every level gives 10 more health and 5 more candy.
     maxHealth = 100 + 10 * Progress.Level;
     health = maxHealth;
-    ammo = 20 + 5 * Progress.Level;
+    ammo[(int)AmmoType.Candy] = 20 + 5 * Progress.Level;
   }
 
   // Called by monsters and fireballs (and slime floors) when they hurt you.
@@ -230,44 +271,43 @@ class Player {
     // This is why you walk up stairs automatically.
     height = Math.Min(sector.floorHeight + 41, sector.ceilingHeight - 1);
 
-    // --- Step E: fire the slingshot -----------------------------------------
+    // --- Step E: fire (or swing) the weapon in your hands ---------------------
     // C#: `x--` subtracts 1 from x.
     if (fireCooldown > 0) fireCooldown--;
-    if (input.fire && fireCooldown == 0 && ammo > 0) {
-      ammo--;
-      fireCooldown = 12;
-      // Launch a candy from just below eye level, flying the way we face.
-      // It's added to the scene, which moves it every frame (see Projectile.cs).
-      // Aiming up/down: looking up by vertAngle moves the horizon down by
-      // height × vertAngle / fov pixels, and one map unit away is width / fov
-      // pixels wide, so the middle of the screen climbs 200/320 × vertAngle
-      // units per unit forward. The candy flies at that slope and goes where
-      // the middle of the screen points.
-      double slope = 0.625 * vertAngle;
-      // Placeholder picture: Doom's blue health bonus (BON1), until the candy is drawn.
-      var candy = scene.Anim("BON1", "ABCD");
-      scene.projectiles.Add(new Projectile(x, y, height - 8, losDx, losDy, slope,
-        20, Random.Shared.Next(10, 21), true, candy));
-      Sounds.Play("DSPISTOL", 0.5);
+    var w = CurrentWeapon;
+    if (input.fire && fireCooldown == 0 && CurrentAmmo != 0) {
+      fireCooldown = w.cooldown;
+      Sounds.Play(w.sound, 0.5);
+      if (w.melee) {
+        Melee(w.minDamage, w.maxDamage);
+      } else {
+        ammo[(int)w.ammoType]--;
+        // Aiming up/down: looking up by vertAngle moves the horizon down by
+        // height × vertAngle / fov pixels, and one map unit away is width / fov
+        // pixels wide, so the middle of the screen climbs 200/320 × vertAngle
+        // units per unit forward. The shot flies at that slope and goes where
+        // the middle of the screen points.
+        double slope = 0.625 * vertAngle;
+        var picture = scene.Anim(w.sprite, w.frames);
+        for (int i = 0; i < w.pellets; i++) {
+          // Fan the pellets out: turn each one's direction by a small angle
+          // (0 for a single shot). Rotating (dx, dy) by a: (dx·cos − dy·sin, dx·sin + dy·cos).
+          double a = w.pellets == 1 ? 0 : (i - (w.pellets - 1) / 2.0) * 0.05;
+          double dirX = losDx * Math.Cos(a) - losDy * Math.Sin(a);
+          double dirY = losDx * Math.Sin(a) + losDy * Math.Cos(a);
+          scene.projectiles.Add(new Projectile(x, y, height - 8, dirX, dirY, slope,
+            w.speed, Random.Shared.Next(w.minDamage, w.maxDamage + 1), true, picture));
+        }
+      }
     }
 
     // --- Step F: hug (melee) ------------------------------------------------
-    // Hits the first live monster within reach that's roughly in front of us:
-    // the arrow to it, made length 1, must point within ~45° of where we face
-    // (dot product above 0.7).
+    // Right mouse / Q hugs with whatever you're holding.
     if (hugCooldown > 0) hugCooldown--;
     if (input.hug && hugCooldown == 0) {
       hugCooldown = 15;
       Sounds.Play("DSPUNCH", 0.6);
-      foreach (var monster in scene.monsters) {
-        if (!monster.Solid) continue;
-        double dx2 = monster.X - x, dy2 = monster.Y - y;
-        double dist = Math.Sqrt(dx2 * dx2 + dy2 * dy2);
-        if (dist > Monster.meleeRange + monster.Radius) continue;
-        if ((dx2 * losDx + dy2 * losDy) / dist < 0.7) continue;
-        monster.TakeDamage(Random.Shared.Next(10, 21), this);
-        break;
-      }
+      Melee(10, 20);
     }
 
     // --- Step G: exits --------------------------------------------------------
@@ -299,16 +339,22 @@ class Player {
       if (thing.hidden || !pickups.TryGetValue(thing.type, out var item)) continue;
       double dx2 = thing.x - x, dy2 = thing.y - y;
       if (dx2 * dx2 + dy2 * dy2 > 32 * 32) continue;
+      int t = (int)item.type;
+      bool newWeapon = item.weapon >= 0 && !hasWeapon[item.weapon];
       if (item.health > 0 && health < maxHealth) {
         health = Math.Min(maxHealth, health + item.health);
-      } else if (item.ammo > 0 && ammo < maxAmmo) {
-        ammo = Math.Min(maxAmmo, ammo + item.ammo);
+      } else if (newWeapon || item.amount > 0 && ammo[t] < maxAmmo[t]) {
+        ammo[t] = Math.Min(maxAmmo[t], ammo[t] + item.amount);
+        if (newWeapon) {
+          hasWeapon[item.weapon] = true;
+          SelectWeapon(item.weapon);   // like Doom: a new weapon goes straight into your hands
+        }
       } else {
         continue;
       }
       thing.hidden = true;   // gone from the map
       pickupTimer = 6;
-      Sounds.Play("DSITEMUP");
+      Sounds.Play(newWeapon ? "DSWPNUP" : "DSITEMUP");
     }
 
     // --- Step I: slime and lava floors ----------------------------------------
@@ -318,6 +364,21 @@ class Player {
       // C#: a switch expression with `or` patterns; `_` = anything else.
       int burn = sector.type switch { 7 => 5, 5 => 10, 16 or 4 => 20, _ => 0 };
       if (burn > 0) TakeDamage(burn);
+    }
+  }
+
+  // Hits the first live monster within reach that's roughly in front of us:
+  // the arrow to it, made length 1, must point within ~45° of where we face
+  // (dot product above 0.7). Used by the hug, the hands and the candy cane.
+  void Melee(int minDamage, int maxDamage) {
+    foreach (var monster in scene.monsters) {
+      if (!monster.Solid) continue;
+      double dx2 = monster.X - x, dy2 = monster.Y - y;
+      double dist = Math.Sqrt(dx2 * dx2 + dy2 * dy2);
+      if (dist > Monster.meleeRange + monster.Radius) continue;
+      if ((dx2 * losDx + dy2 * losDy) / dist < 0.7) continue;
+      monster.TakeDamage(Random.Shared.Next(minDamage, maxDamage + 1), this);
+      break;
     }
   }
 

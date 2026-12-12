@@ -70,6 +70,16 @@ var wad = new WadReader(OpenWad(doomVersion switch {
 // floors will be). Each one is layered on top; if it doesn't have something,
 // the reader falls back to the WAD underneath.
 // C#: args.Skip(1) = every argument except the first.
+// Optional placeholder guards, scientists, weapons and sounds, made by
+// tools/placeholders/make_assets.py (see art/placeholder/README.md). Two files
+// with the same lump names: c2-real.wad goes on top of Doom's for the real
+// world, c2-cute.wad on top of cute.wad for the cute one.
+string FindOptional(string name) {
+  try { return FindFile(name); } catch (Exception) { return null; }
+}
+WadReader layerOptional(string name, WadReader under) =>
+  FindOptional(name) == null ? under : new WadReader(OpenWad(name), under);
+wad = layerOptional("art/placeholder/c2-real.wad", wad);
 foreach (string arg in args.Skip(1)) {
   wad = new WadReader(OpenWad(arg), wad);
 }
@@ -78,7 +88,7 @@ foreach (string arg in args.Skip(1)) {
 // cute.wad: lumps with the same names, layered on top, so anything it doesn't
 // replace stays real. Right now it's all placeholders made by
 // tools/make_placeholder_cute.py.
-var cuteWad = new WadReader(OpenWad("cute.wad"), wad);
+var cuteWad = layerOptional("art/placeholder/c2-cute.wad", new WadReader(OpenWad("cute.wad"), wad));
 
 // ---------------------------------------------------------------------------
 // 2. Load the first map
@@ -141,25 +151,28 @@ Sounds.Init(wad, cuteWad);
 var canvas = Raylib.LoadRenderTexture(renderers.width, renderers.height);
 var pixels = new uint[renderers.width * renderers.height];
 // The weapon you hold, drawn on top of the 3D view (see drawWeaponAndHud).
-// Placeholder art for now: replace the PNGs in art/sprites/slingshot/ with the
-// real rendered frames and no code has to change.
-// Every frame has two looks: [0] = real, from art/sprites/<thing>_real/
-// (the crossbow), and [1] = cute, from art/sprites/<thing>/ (the slingshot).
-// Raylib loads a PNG straight onto the graphics card as a Texture2D.
-// C#: `try { } catch { }` runs the catch part if the try part throws an error
-// (here: FindFile found no such file).
-Texture2D[] loadLooks(string thing, string frame) {
-  string cutePath = FindFile($"art/sprites/{thing}/{frame}.png");
-  string realPath;
-  try {
-    realPath = FindFile($"art/sprites/{thing}_real/{frame}.png");
-  } catch (Exception) {
-    realPath = cutePath;   // no real art yet: the same frame in both worlds
-  }
-  return [Raylib.LoadTexture(realPath), Raylib.LoadTexture(cutePath)];
-}
-var slingshotIdle = loadLooks("slingshot", "idle_0");
-var slingshotFire = loadLooks("slingshot", "fire_0");
+// Every picture has two looks: [0] = real, from a folder ending in _real
+// (the crossbow), and [1] = cute (the slingshot). Art in art/ wins; until there
+// is some, the placeholder in art/placeholder/ is used. No fire picture = use
+// the idle one; no real picture = the cute one in both worlds.
+string findArt(string rel) => FindOptional("art/" + rel) ?? FindOptional("art/placeholder/" + rel);
+Texture2D load(string path) => Raylib.LoadTexture(path);
+// C#: an array of tuples, one (idle, fire) pair per weapon, same order as
+// Player.Weapons; each look is its own array, picked with Scene.cute.
+var weaponTextures = new[] { "_real", "" }.Select(suffix => Player.Weapons.Select(w => {
+  string idlePath = findArt($"sprites/{w.folder}{suffix}/idle_0.png")
+    ?? findArt($"sprites/{w.folder}/idle_0.png");
+  var idle = load(idlePath);
+  string firePath = findArt($"sprites/{w.folder}{suffix}/fire_0.png")
+    ?? findArt($"sprites/{w.folder}/fire_0.png");
+  return (idle, fire: firePath == null ? idle : load(firePath));
+}).ToArray()).ToArray();
+// HUD portraits (art/placeholder/hud/face_real/ and face/): health0 (fine) ..
+// health4, hurt, dead. If they're missing, drawFace draws the circle smiley.
+string[] faceNames = ["health0", "health1", "health2", "health3", "health4", "hurt", "dead"];
+var faceTextures = new[] { "face_real", "face" }.Select(folder => faceNames
+  .Select(n => findArt($"hud/{folder}/{n}.png"))
+  .Select(path => path == null ? (Texture2D?)null : load(path)).ToArray()).ToArray();
 // C#: a function can return two values at once as a "tuple": (Vector2, float).
 // `var (position, scale) = ...` unpacks them into two variables.
 var (position, scale) = getPositionAndScale();
@@ -208,6 +221,8 @@ void loadMap(string name, bool keepStats) {
   if (keepStats) {
     player.health = oldPlayer.health;
     player.ammo = oldPlayer.ammo;
+    player.hasWeapon = oldPlayer.hasWeapon;
+    player.weapon = oldPlayer.weapon;
   }
   renderers = new Renderers(scene, player, renderers.width, renderers.height, renderers.threads);
 }
@@ -293,7 +308,16 @@ while (!Raylib.WindowShouldClose()) {
     Array.Fill(pixels, palette[120]);
     renderers.HoldingSpaceCallback = drawSceneCallback;
   }
-  // Number keys pick a map: in doom1.wad, pressing 3 loads E1M3.
+  // Mouse wheel: next / previous weapon you have.
+  float wheel = Raylib.GetMouseWheelMove();
+  if (wheel != 0 && !showMap) {
+    int step = wheel < 0 ? 1 : -1, n = Player.Weapons.Length;
+    for (int idx = (player.weapon + step + n) % n; idx != player.weapon; idx = (idx + step + n) % n) {
+      if (player.hasWeapon[idx]) { player.SelectWeapon(idx); break; }
+    }
+  }
+  // Number keys: 1-5 pick a weapon. With the Tab map open they pick a map
+  // instead (in doom1.wad, pressing 3 loads E1M3), as before.
   // GetKeyPressed returns queued key presses one at a time, then 0 when empty.
   // C#: `break` leaves the loop; `continue` skips to the next pass of the loop.
   while (true) {
@@ -301,6 +325,10 @@ while (!Raylib.WindowShouldClose()) {
     if (key == 0) break;
     int keyNum = key - (int)KeyboardKey.Zero;
     if (keyNum < 0 || keyNum > 9) continue;
+    if (!showMap) {
+      player.SelectWeapon(keyNum - 1);
+      continue;
+    }
     if (doomVersion == 2) {
       if (newMapName == "") {
         newMapName = "MAP" + keyNum;
@@ -446,7 +474,13 @@ while (!Raylib.WindowShouldClose()) {
 }
 // The loop ended (window closed): free the textures and close the window.
 Raylib.UnloadRenderTexture(canvas);
-foreach (var texture in slingshotIdle.Concat(slingshotFire)) Raylib.UnloadTexture(texture);
+foreach (var (idle, fire) in weaponTextures.SelectMany(look => look)) {
+  Raylib.UnloadTexture(idle);
+  if (fire.Id != idle.Id) Raylib.UnloadTexture(fire);
+}
+foreach (var face in faceTextures.SelectMany(look => look)) {
+  if (face is Texture2D f) Raylib.UnloadTexture(f);
+}
 Sounds.Close();
 Raylib.CloseWindow();
 
@@ -514,7 +548,8 @@ void drawWeaponAndHud() {
   // and kick the weapon down 4 Doom pixels for the first few frames.
   // C#: `cond ? a : b` picks a if cond is true, else b.
   int look = Scene.cute ? 1 : 0;   // which of the two looks: real or cute
-  var sprite = player.fireCooldown > 6 ? slingshotFire[look] : slingshotIdle[look];
+  var (idleTex, fireTex) = weaponTextures[look][player.weapon];
+  var sprite = player.fireCooldown > 6 ? fireTex : idleTex;
   float kick = player.fireCooldown > 9 ? 4 : 0;
   // Hugging: the slingshot dips out of the way (placeholder until there are
   // hug frames). Dead: it's gone.
@@ -531,8 +566,11 @@ void drawWeaponAndHud() {
   int fontSize = (int)(10 * px);
   int textY = (int)(position.Y + 186 * px);
   hudText($"HEALTH {player.health}", (int)(position.X + 6 * px), textY, fontSize);
-  // The candy for the slingshot is really crossbow bolts.
-  string ammoText = $"{(Scene.cute ? "CANDY" : "BOLTS")} {player.ammo}";
+  // The weapon's name, then its ammo (melee weapons have none). The slingshot
+  // shows its ammo instead: candy, which is really crossbow bolts.
+  var weapon = player.CurrentWeapon;
+  string label = weapon.ammoType == Player.AmmoType.Candy ? (Scene.cute ? "CANDY" : "BOLTS") : weapon.name;
+  string ammoText = weapon.ammoType == Player.AmmoType.None ? label : $"{label} {player.CurrentAmmo}";
   // MeasureText = how wide the text will be, so it can end 6 Doom pixels from the right edge.
   hudText(ammoText, (int)(position.X + 314 * px) - Raylib.MeasureText(ammoText, fontSize), textY, fontSize);
   string xpText = $"XP {Progress.xp}  LV {Progress.Level}";
@@ -564,7 +602,15 @@ void drawWeaponAndHud() {
 // gets X eyes when you die. `center` and `r` (its radius) are in window pixels.
 void drawFace(Vector2 center, float r) {
   bool dead = player.health <= 0;
-  // Real world: a sickly gray face until the real portrait exists.
+  // The drawn portrait, when its PNGs exist: pick by how hurt you are.
+  int tier = Math.Clamp(4 - 5 * player.health / Math.Max(1, player.maxHealth), 0, 4);
+  int faceIdx = dead ? 6 : player.hurtTimer > 0 ? 5 : tier;
+  if (faceTextures[Scene.cute ? 1 : 0][faceIdx] is Texture2D face) {
+    float size = 2 * r * 1.6f;   // a bit bigger than the smiley
+    Raylib.DrawTextureEx(face, center - new Vector2(size / 2, size / 2), 0, size / face.Width, Color.White);
+    return;
+  }
+  // Real world: a sickly gray face.
   var skin =
     player.hurtTimer > 0 ? new Color(255, 120, 100, 255) :
     Scene.cute ? new Color(255, 220, 120, 255) : new Color(150, 150, 135, 255);

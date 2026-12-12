@@ -7,9 +7,14 @@ file headers) were written with Claude (Anthropic's AI assistant) as a study aid
 and the files in `art/palette/` were also drafted with Claude. The game code is written by the
 project authors, except the wall-collision code in `cs/Player.cs` (`PushOutOfWalls` and
 `ClosestPointOnWall`), which Claude wrote at Charles's request.
+The art and sound in `art/placeholder/` is procedurally drawn by the scripts in
+`tools/placeholders/` (no outside images or AI image models). It is all placeholder, to be
+replaced (see `art/placeholder/README.md`).
 
 **Controls:** WASD to move (A/D strafe), mouse to look around. Left Shift for slow movement.
-Left click or Left Ctrl to fire the slingshot (aim up and down with the mouse).
+Left click or Left Ctrl to fire (aim up and down with the mouse).
+1-5 or the mouse wheel switch weapons: 1 hands, 2 slingshot, 3 candy cane, 4 bubble blower,
+5 super soaker (you find 3-5 on the map). With the Tab map open, number keys pick a map instead.
 Right click or Q to hug (melee). E opens doors and presses exit switches.
 When you die (or win), click to start a new run from floor 1; XP is kept in `save.txt`
 next to the game.

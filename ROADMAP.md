@@ -108,10 +108,12 @@ game yet:
   stays white, weapon frames come from `art/sprites/<thing>/` (real ones from `<thing>_real/`),
   and the HUD changes to match. `cute.wad` is all placeholders made by
   `tools/make_placeholder_cute.py` (kid's drawing: paper, ink lines, pencil scribbles, flowers;
-  pitched-up sounds). Replace its lumps with SLADE as the real cute art comes in.
+  pitched-up sounds). Replace its lumps with SLADE as the real cute art comes in. Weapons 1-5
+  (hands, slingshot, candy cane, bubble blower, super soaker) each with their own ammo.
+  `tools/placeholders/make_assets.py` makes placeholder guards, scientists, weapons and sounds
+  (see `art/placeholder/README.md`).
 - **Missing:** real doors and lifts that open with "use" (E still opens every door at once),
-  monster path finding (they walk straight at you), the bubble blower and other weapons,
-  throwables, slip triggers (the flip exists, nothing calls it yet), our own art and sounds (everything above uses doom1.wad
+  monster path finding (they walk straight at you), throwables, slip triggers (the flip exists, nothing calls it yet), our own art and sounds (everything above uses doom1.wad
   stand-ins), the real HUD portrait.
 
 Charles builds this version's floors as Doom maps in **Ultimate Doom Builder** (or SLADE), loaded
