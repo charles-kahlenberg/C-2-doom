@@ -288,7 +288,10 @@ class Player {
         // units per unit forward. The shot flies at that slope and goes where
         // the middle of the screen points.
         double slope = 0.625 * vertAngle;
-        var picture = scene.Anim(w.sprite, w.frames);
+        // BUBL and DROP come from the generated placeholder WADs. Without
+        // them, show Doom's health bonus (BON1) instead of crashing.
+        var picture = scene.HasSprite(w.sprite + w.frames[0] + "0")
+          ? scene.Anim(w.sprite, w.frames) : scene.Anim("BON1", "ABCD");
         for (int i = 0; i < w.pellets; i++) {
           // Fan the pellets out: turn each one's direction by a small angle
           // (0 for a single shot). Rotating (dx, dy) by a: (dx·cos − dy·sin, dx·sin + dy·cos).

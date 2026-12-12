@@ -353,6 +353,7 @@ class Scene {
   // An animation by sprite name and frame letters: Anim("TROO", "ABCD") is the
   // imp walking. Built once per map and reused (see ThingType.Frames).
   Dictionary<string, ThingType.DataEntry> anims = [];
+  public bool HasSprite(string name) => real.wad.HasSprite(name);
   public ThingType.DataEntry Anim(string prefix, string frames, bool transparent = false) {
     string key = prefix + frames + transparent;
     if (!anims.TryGetValue(key, out var anim)) {
