@@ -9,6 +9,7 @@ repo root after adding or changing a PNG in art/textures/:
 art/textures/CWALL1.png  the room wall (also used for corridors until there is a CWALL2.png)
 art/textures/CWALL2.png  the corridor wall (optional)
 art/textures/CDOOR2.png  the wide metal door (placeholder from tools/draw_metal_door.py)
+art/textures/CDESK.png   desk sides and slime pool edges, for STEP2 (tools/draw_desk.py)
 art/textures_real/*.png  the real world's walls, packed into art/real-art.wad (REAL_STAND_IN below)
 art/things/*.png         sprites, named as Doom names them (SLPZA0 = the Z's
                          over a sleeping monster, frames A-D; see
@@ -32,6 +33,7 @@ STAND_IN = {
     "STARTAN3": ["CWALL1"], "STARTAN2": ["CWALL1"],
     "STARG3": ["CWALL2", "CWALL1"], "BROWN1": ["CWALL2", "CWALL1"],
     "BIGDOOR2": ["CDOOR2"],
+    "STEP2": ["CDESK"],   # desk, table and shelf sides, slime pool edges
 }
 # The real world's walls: Doom texture name -> our picture in art/textures_real/.
 #   STARTAN3 = rooms (. and x in tools/floors_layout.py)   -> W12, metal panels and pipes

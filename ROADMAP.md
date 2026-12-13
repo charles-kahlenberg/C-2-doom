@@ -121,8 +121,9 @@ game yet:
   lifts; monsters open doors they bump into (`Movers.cs`). Monsters remember where they last saw
   you, go there, and steer around walls and corners (`Monster.cs`). Throwables: G water balloon
   (splash damage), C glow stick (stuns monsters that see it, flashes you if you look at it).
-  Slips (`Slips.cs`): none on floor 1, rare on floor 2, more often on each floor after, every few seconds while
-  its boss fights you, each long enough to see, and on floor 6 the drawing is gone for good once the dean wakes up.
+  Slips (`Slips.cs`): none on floor 1. After each slip there's a quiet gap, then the chance grows
+  every second until a slip is certain (about 50 s apart on floor 2 down to 20 s on floor 5, 8 s while
+  its boss fights you), each long enough to see, and on floor 6 the drawing is gone for good once the dean wakes up.
   Bosses: floor 3 and floor 5 mini-bosses, the final boss on floor 6 (throws volleys of
   fireballs, gets faster at half health, beating it wins). The six floors, `floors.wad`.
 - **Missing:** our own art and sounds (everything above uses doom1.wad stand-ins and the
