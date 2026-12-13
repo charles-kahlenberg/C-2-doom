@@ -55,7 +55,7 @@ class Player {
   // For the status bar face (Program.cs drawFace):
   // faceHurtTimer — frames left of the flinch after a hit.
   // faceHurtSide  — which way the hit came from: -1 left, 1 right, 0 ahead or unknown.
-  // faceBigHit    — the last hit took 20 or more, or had no source, so the face shows "ouch".
+  // faceBigHit    — the last hit took more than 20, so the face shows "ouch".
   // faceGrinTimer — frames left of the grin after picking up a new weapon.
   // fireHeld      — frames the fire key has been held without letting go.
   public int faceHurtTimer, faceHurtSide, faceGrinTimer, fireHeld;
@@ -165,13 +165,13 @@ class Player {
   // Called by monsters and fireballs (and slime floors) when they hurt you.
   // fromX/fromY: where the hit came from (a monster, a fireball), so the status
   // bar face can flinch toward it. Slime and other hits without a source leave
-  // them out, and the face just winces.
+  // them out, and the face shows rampage, as in Doom.
   public void TakeDamage(int amount, double fromX = double.NaN, double fromY = double.NaN) {
     if (health <= 0) return;   // already dead
     health = Math.Max(0, health - amount);
     hurtTimer = Math.Min(30, hurtTimer + amount);   // bigger hits flash longer
     faceHurtTimer = 35;
-    faceBigHit = amount >= 20 || double.IsNaN(fromX);
+    faceBigHit = amount > 20;   // Doom's "ouch" threshold
     faceHurtSide = 0;
     if (!double.IsNaN(fromX)) {
       double toX = fromX - x, toY = fromY - y, dist = Math.Sqrt(toX * toX + toY * toY);
