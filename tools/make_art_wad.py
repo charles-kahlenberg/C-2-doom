@@ -8,6 +8,7 @@ repo root after adding or changing a PNG in art/textures/:
 
 art/textures/CWALL1.png  the room wall (also used for corridors until there is a CWALL2.png)
 art/textures/CWALL2.png  the corridor wall (optional)
+art/textures/CDOOR2.png  the wide metal door (placeholder from tools/draw_metal_door.py)
 art/things/*.png         sprites, named as Doom names them (SLPZA0 = the Z's
                          over a sleeping monster, frames A-D; see
                          tools/draw_sleep_z.py)
@@ -28,6 +29,7 @@ import wad as W  # noqa: E402
 STAND_IN = {
     "STARTAN3": ["CWALL1"], "STARTAN2": ["CWALL1"],
     "STARG3": ["CWALL2", "CWALL1"], "BROWN1": ["CWALL2", "CWALL1"],
+    "BIGDOOR2": ["CDOOR2"],
 }
 
 

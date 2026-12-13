@@ -41,6 +41,7 @@ THINGS = {
     "C": 2005, "r": 2046, "g": 2045, "a": 8,
 }
 DOOR_FACE, DOOR_TRACK, EXIT_SWITCH, STEP = "DOOR3", "DOORTRAK", "SW1STRTN", "STEP2"
+WIDE_DOOR_FACE = "BIGDOOR2"   # the metal door for doorways 2 or 3 squares wide
 
 
 def parse(text):
@@ -256,8 +257,9 @@ def build_map(spec):
                 bs = secs[back]
                 if bs["kind"] == "D":
                     # front = the room, back = the door. Type 1: opens on E, closes again.
+                    face = DOOR_FACE if prev == start else WIDE_DOOR_FACE
                     linedefs.append((vert(*a), vert(*b), 4, 1, 0,
-                                     side(front, upper=DOOR_FACE), side(back, upper=DOOR_TRACK)))
+                                     side(front, upper=face), side(back, upper=DOOR_TRACK)))
                 else:
                     low_ceil = fs if fs["ceil"] < bs["ceil"] else bs
                     upper = low_ceil["wall"] if fs["ceil"] != bs["ceil"] else "-"

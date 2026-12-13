@@ -40,7 +40,9 @@ are packed the same way. Real-world sprites that Doom doesn't have (the crossbow
 in order (the candy cane hit has four). The real-world versions go in `<weapon>_real/`, so the
 candy cane becomes a machete and the slingshot a crossbow. Weapons are drawn at 60% of the
 picture's size (`weaponScale` in `Program.cs`). A door's picture is stretched to fill its doorway once, so a door
-texture of any size shows whole on a door of any width or height.
+texture of any size shows whole on a door of any width or height. Doorways one square wide use the office door
+(Doom's DOOR3 in the real world), and doorways two or three squares wide use a metal door (Doom's BIGDOOR2 in the
+real world, a crayon metal door drawn by `tools/draw_metal_door.py` in the cute world).
 
 ---
 
