@@ -167,7 +167,8 @@ Raylib.SetWindowState(ConfigFlags.ResizableWindow | ConfigFlags.MaximizedWindow)
 // Doom ran at 35 frames per second, and all movement speeds assume that.
 Raylib.SetTargetFPS(35);
 // Sound effects come from the WAD too (see Sounds.cs).
-Sounds.Init(wad, cuteWad);
+Sounds.Init(wad, cuteWad, findArt);
+BackgroundMusic.Init(findArt);
 
 // canvas = a texture on the graphics card the size of our 320×168 view.
 // pixels = our copy of that image in normal memory, one uint color per pixel.
@@ -436,6 +437,7 @@ while (!Raylib.WindowShouldClose()) {
   Slips.Update(ourFloors ? mapName[3] - '0' : 0, scene);
   // Sounds in the map fade with distance from where you stand (Sounds.PlayAt).
   Sounds.Listen(player.x, player.y, player.losDx, player.losDy);
+  BackgroundMusic.Update();
   palette = brighten && !Scene.cute ? overbrightPalette : normalPalette;
   if (newMapName.Length < mapName.Length) {
     scene.Update(input, player);
@@ -520,6 +522,7 @@ foreach (var (idle, fire) in weaponTextures.SelectMany(look => look)) {
 foreach (var hudTexture in faceTextures.Concat(bigNumbers).Concat(smallNumbers).Concat(grayNumbers).SelectMany(look => look).Concat(barTextures)) {
   if (hudTexture is Texture2D t) Raylib.UnloadTexture(t);
 }
+BackgroundMusic.Close();
 Sounds.Close();
 Raylib.CloseWindow();
 

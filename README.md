@@ -26,6 +26,15 @@ with 100 health and 20 candy.
 The original Fake Doom keys below still work too, except that opening every door at once
 moved from E to P.
 
+**Sound and music:** footsteps play every 160 units you walk (`StepDistance` and `StepVolume` in
+`cs/Player.cs`). Their placeholder sounds are `art/sounds/DSSTEP.wav` (cute world) and
+`art/sounds_real/DSSTEP.wav` (real world), made by `python3 tools/make_step_sounds.py`. Any sound can
+be swapped the same way: a WAV named after the sound's lump (for example `DSDOROPN.wav` for doors) in
+`art/sounds/` or `art/sounds_real/` plays instead of the WAD's. For background music, drop a track in
+`art/music/`: `cute.ogg` and `real.ogg` for one per world, or `music.ogg` for both (`.mp3`, `.wav` and
+`.flac` work too). It loops, and the game stays quiet if the folder is empty. The volume is `Volume`
+in `cs/BackgroundMusic.cs` (0.4 now).
+
 **Floors:** the six floors are `floors.wad`, loaded on top of `doom1.wad` automatically (they
 replace E1M1-E1M6, and beating E1M6 wins). They are drawn as text in `tools/floors_layout.py` and
 built with `python3 tools/make_floors.py --png` (needs the `zdbsp` node builder on your PATH),

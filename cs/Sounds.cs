@@ -16,14 +16,20 @@ using Raylib_cs;
 
 static class Sounds {
   static WadReader wad, cuteWad;   // null until Init: then Play does nothing (no audio)
+  static Func<string, string> findFile;   // finds a file under art/ (or null)
+  // The footstep sound (Player.cs plays it). There's no Doom footstep, so it's
+  // only a file: art/sounds/DSSTEP.wav (cute) and art/sounds_real/DSSTEP.wav.
+  public const string Step = "DSSTEP";
   // Each sound is loaded the first time it's played, then reused.
   // `Sound?` can also be null: the WAD has no sound by that name.
   // The key is (name, cute) so the real and cute versions are kept apart.
   static Dictionary<(string, bool), Sound?> loaded = [];
 
-  public static void Init(WadReader realWadReader, WadReader cuteWadReader) {
+  // findArtFile turns "sounds/DSSTEP.wav" into its path under art/, or null.
+  public static void Init(WadReader realWadReader, WadReader cuteWadReader, Func<string, string> findArtFile) {
     wad = realWadReader;
     cuteWad = cuteWadReader;
+    findFile = findArtFile;
     Raylib.InitAudioDevice();
   }
 
@@ -59,16 +65,24 @@ static class Sounds {
 
   // volume: 1 = full, 0 or less = don't bother playing it.
   // pan: 0.5 = both ears, 1 = all left, 0 = all right (raylib's numbers).
-  public static void Play(string name, double volume = 1, double pan = 0.5) {
+  // pitch: 1 = as recorded (footsteps vary it a little so they don't drone).
+  // Any sound can be replaced without a WAD: a .wav file named like the lump
+  // in art/sounds/ (cute world) or art/sounds_real/ (real world) wins over the
+  // WAD, and the other world's file is used if neither world has one.
+  public static void Play(string name, double volume = 1, double pan = 0.5, double pitch = 1) {
     if (wad == null || volume <= 0) return;
     var key = (name, Scene.cute);
     if (!loaded.TryGetValue(key, out var sound)) {
-      loaded[key] = sound = Load(Scene.cute ? cuteWad : wad, name);
+      string own = findFile($"{(Scene.cute ? "sounds" : "sounds_real")}/{name}.wav");
+      string other = findFile($"{(Scene.cute ? "sounds_real" : "sounds")}/{name}.wav");
+      loaded[key] = sound = own != null ? Raylib.LoadSound(own)
+        : Load(Scene.cute ? cuteWad : wad, name) ?? (other != null ? Raylib.LoadSound(other) : null);
     }
     // C#: `is Sound s` = "if it isn't null, call it s".
     if (sound is not Sound s) return;
     Raylib.SetSoundVolume(s, (float)Math.Min(volume, 1));
     Raylib.SetSoundPan(s, (float)pan);
+    Raylib.SetSoundPitch(s, (float)pitch);
     Raylib.PlaySound(s);
   }
 

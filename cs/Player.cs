@@ -163,6 +163,10 @@ class Player {
   }
 
   // Called once per frame with the keys that are currently held.
+  // Footsteps: map units walked per step (at full speed, 15 a frame, 160 is
+  // about 3 steps a second) and how loud they are (0-1).
+  public const double StepDistance = 160, StepVolume = 0.35;
+  double stepLeft = StepDistance;
   public void Update(InputState input) {
     if (hurtTimer > 0) hurtTimer--;
     if (pickupTimer > 0) pickupTimer--;
@@ -257,6 +261,15 @@ class Player {
         if (monster.Solid) PushApart(ref x, ref y, radius + monster.Radius, monster.X, monster.Y);
       }
       PushOutOfWalls(scene, ref x, ref y, radius, scene.sectors[sectorIdx].floorHeight);
+    }
+    // --- Footsteps: one every StepDistance units actually walked --------------
+    // Walking into a wall moves you nowhere, so it makes no steps; creeping
+    // (Shift) makes them slowly. The sound is Sounds.Step (see Sounds.cs).
+    // A teleport or a new floor jumps far, so one frame counts 40 units at most.
+    stepLeft -= Math.Min(40, Math.Sqrt((x - oldX) * (x - oldX) + (y - oldY) * (y - oldY)));
+    if (stepLeft <= 0) {
+      stepLeft += StepDistance;
+      Sounds.Play(Sounds.Step, StepVolume, pitch: 0.9 + 0.2 * Random.Shared.NextDouble());
     }
 
     // --- Look up / down (R / F) ---------------------------------------------
