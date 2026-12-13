@@ -79,6 +79,7 @@ partial class Renderer {
         int frameIdx = thing.anim != null ? thing.animFrame :
           (scene.frameCount + thingIdx & 0x1f) * thingInfo.sprites.Length >> 5;
         var (spriteName, mirror) = thingInfo.sprites[frameIdx][spriteAngle];
+        if (Scene.cute && scene.cuteFacingOnly.Contains(spriteName)) mirror = false;
         var sprite = scene.sprites[spriteName];
         spriteCanvasLeft = (proj - sprite.leftOffset) * scale + midline;
         spriteCanvasRight = spriteCanvasLeft + sprite.width * scale;
@@ -117,6 +118,7 @@ partial class Renderer {
     short columnUpto = (short)Math.Clamp(Math.Ceiling(canvasRight), 0, viewportWidth);
 
     var colormap = transparent ? scene.spectreColormap : GetColormap(sector.colormapIndex, dist);
+    if (thing.flashUntil > scene.frameCount) colormap = scene.hitFlashColormap;
     double colCanvasToSprite = sprite.width / (canvasRight - canvasLeft);
     double rowSpriteToCanvas = (spriteCanvasBottom - spriteCanvasTop) / sprite.height;
     double rowCanvasToSprite = 1 / rowSpriteToCanvas;

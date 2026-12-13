@@ -18,7 +18,12 @@ class WadReader {
   Dictionary<ShortString, TextureDef> textureDefLookup = [];
   Dictionary<ShortString, Picture> patchCache = new() { [default] = Picture.Empty };
   WadReader fallback;
-  public WadReader(FileStream file, WadReader fallback = null) {
+  // onlyNew = keep only what the WAD underneath doesn't already have: lumps,
+  // flats and textures it lacks, and sprites whose 4-letter name it has none
+  // of. That's how the placeholder c2-real.wad adds the dean, bubbles and
+  // other things Doom has no picture for, while Doom's own walls, floors,
+  // monsters and items stay Doom's in the real world.
+  public WadReader(FileStream file, WadReader fallback = null, bool onlyNew = false) {
     this.fallback = fallback;
     this.file = file; {
       Span<byte> bytes = stackalloc byte[4];
@@ -97,6 +102,29 @@ class WadReader {
           }
         }
       }
+    }
+    if (onlyNew && fallback != null) DropWhatFallbackHas();
+  }
+  bool Has(ShortString name, LumpType type) =>
+    directoryLookup.ContainsKey((name, type)) || fallback != null && fallback.Has(name, type);
+  bool HasTextureDef(ShortString name) =>
+    textureDefLookup.ContainsKey(name) || fallback != null && fallback.HasTextureDef(name);
+  HashSet<string> spritePrefixes;
+  bool HasSpriteFamily(string prefix) {
+    spritePrefixes ??= directoryLookup.Keys.Where(k => k.Item2 == LumpType.Sprite)
+      .Select(k => k.Item1.ToString()).Where(n => n.Length >= 4).Select(n => n[..4]).ToHashSet();
+    return spritePrefixes.Contains(prefix) || fallback != null && fallback.HasSpriteFamily(prefix);
+  }
+  void DropWhatFallbackHas() {
+    foreach (var key in directoryLookup.Keys.ToList()) {
+      var (name, type) = key;
+      if (name.value == 0) continue;
+      string n = name.ToString();
+      bool has = type == LumpType.Sprite ? n.Length >= 4 && fallback.HasSpriteFamily(n[..4]) : fallback.Has(name, type);
+      if (has) directoryLookup.Remove(key);
+    }
+    foreach (var name in textureDefLookup.Keys.ToList()) {
+      if (fallback.HasTextureDef(name)) textureDefLookup.Remove(name);
     }
   }
   public void Cleanup() {

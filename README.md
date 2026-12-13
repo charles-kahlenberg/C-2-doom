@@ -29,7 +29,8 @@ built with `python3 tools/make_floors.py --png` (needs the `zdbsp` node builder 
 which also writes the top-down sketches in `design/floors/`. You can also open `floors.wad` in
 Ultimate Doom Builder or SLADE and edit it there. To start on a floor: `dotnet run -- 0 E1M3`.
 
-**Art:** the real world keeps Doom's own textures and sprites. Finished cute-world walls go in
+**Art:** the real world keeps Doom's own textures and sprites; the placeholder `c2-real.wad` only
+adds what Doom has no picture for. Finished cute-world walls go in
 `art/textures/` (`CWALL1.png` is the wall), then run `python3 tools/make_art_wad.py` to pack them
 into `art/cute-art.wad`, which the game loads on top of the placeholders. Cute-world sprites go
 in `art/things/` under their Doom names (`SLPZA0.png` to `SLPZD0.png` are the sleeping Z's) and

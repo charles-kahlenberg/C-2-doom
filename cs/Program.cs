@@ -77,9 +77,11 @@ var wad = new WadReader(OpenWad(doomVersion switch {
 string FindOptional(string name) {
   try { return FindFile(name); } catch (Exception) { return null; }
 }
-WadReader layerOptional(string name, WadReader under) =>
-  FindOptional(name) == null ? under : new WadReader(OpenWad(name), under);
-wad = layerOptional("art/placeholder/c2-real.wad", wad);
+WadReader layerOptional(string name, WadReader under, bool onlyNew = false) =>
+  FindOptional(name) == null ? under : new WadReader(OpenWad(name), under, onlyNew);
+// The real world keeps Doom's own art: c2-real.wad only fills in what Doom
+// has no picture for (the dean, bubbles, water drops...).
+wad = layerOptional("art/placeholder/c2-real.wad", wad, onlyNew: true);
 // Real-world sprites Doom has no stand-in for (the crossbow's bolt), from
 // tools/make_art_wad.py.
 wad = layerOptional("art/real-art.wad", wad);
@@ -573,13 +575,18 @@ void drawWeaponAndHud() {
   hudText(ammoText, (int)(position.X + 314 * px) - Raylib.MeasureText(ammoText, fontSize), textY, fontSize);
   string xpText = $"XP {Progress.xp}  LV {Progress.Level}";
   hudText(xpText, (int)(position.X + 314 * px) - Raylib.MeasureText(xpText, fontSize), (int)(position.Y + 174 * px), fontSize);
-  drawFace(position + new Vector2(92 * px, 186 * px), 9 * px);
-  // Throwables, above health: water balloons and glow sticks.
+  // Throwables, above health, one per line (water balloons, then glow sticks),
+  // so the long real-world names (GRENADES, FLASH) stay short lines.
   var (balloons, glow) = (Player.AmmoNames[(int)Player.AmmoType.Balloons], Player.AmmoNames[(int)Player.AmmoType.GlowSticks]);
-  string throwText = Scene.cute
-    ? $"{balloons.cute} {player.ammo[(int)Player.AmmoType.Balloons]}  {glow.cute} {player.ammo[(int)Player.AmmoType.GlowSticks]}"
-    : $"{balloons.real} {player.ammo[(int)Player.AmmoType.Balloons]}  {glow.real} {player.ammo[(int)Player.AmmoType.GlowSticks]}";
-  hudText(throwText, (int)(position.X + 6 * px), (int)(position.Y + 174 * px), fontSize);
+  string balloonText = $"{(Scene.cute ? balloons.cute : balloons.real)} {player.ammo[(int)Player.AmmoType.Balloons]}";
+  string glowText = $"{(Scene.cute ? glow.cute : glow.real)} {player.ammo[(int)Player.AmmoType.GlowSticks]}";
+  hudText(balloonText, (int)(position.X + 6 * px), (int)(position.Y + 162 * px), fontSize);
+  hudText(glowText, (int)(position.X + 6 * px), (int)(position.Y + 174 * px), fontSize);
+  // The face goes just right of the widest of those three lines, whatever
+  // their names, so no text ever runs into it.
+  int leftWidth = new[] { $"HEALTH {player.health}", balloonText, glowText }.Max(t => Raylib.MeasureText(t, fontSize));
+  float faceR = 9 * px, faceHalf = faceR * 1.6f;   // the portrait is drawn 1.6 x the smiley's radius
+  drawFace(new Vector2(position.X + 6 * px + leftWidth + 4 * px + faceHalf, position.Y + 179 * px), faceR);
 
   // Screen flashes: red when hurt (stronger for bigger hits), yellow on a pickup.
   // C#: `new Color(r, g, b, alpha)`; alpha 0 = invisible, 255 = solid.

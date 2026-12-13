@@ -52,6 +52,7 @@ class Scene {
   // darkens things with only 256 colors.
   public byte[][] colormaps;
   public byte[] spectreColormap;
+  public byte[] hitFlashColormap;
   Dictionary<int, double> doorSectors = null;
   Dictionary<int, (short origIdx, short maxIdx)> dynamicLightSectors = [];
   (int sectorIdx1, int sectorIdx2, int sidedefIdx)[] adjSectors;
@@ -284,6 +285,22 @@ class Scene {
     colormaps[8].CopyTo(spectreColormap, 0x100);
     colormaps[12].CopyTo(spectreColormap, 0x200);
     colormaps[16].CopyTo(spectreColormap, 0x300);
+    // A monster you just hit is drawn through this for a few frames: every
+    // color pushed over half way to bright red (the nearest palette color).
+    // Red, not white, so it still shows against the cute world's white paper.
+    var palette = wad.ReadPalette(0);
+    hitFlashColormap = new byte[0x100];
+    for (int i = 0; i < 256; i++) {
+      double r = (palette[i] & 0xff) * 0.4 + 255 * 0.6;
+      double g = (palette[i] >> 8 & 0xff) * 0.4 + 40 * 0.6;
+      double b = (palette[i] >> 16 & 0xff) * 0.4 + 40 * 0.6;
+      double best = double.MaxValue;
+      for (int j = 0; j < 256; j++) {
+        double dr = (palette[j] & 0xff) - r, dg = (palette[j] >> 8 & 0xff) - g, db = (palette[j] >> 16 & 0xff) - b;
+        double d = dr * dr + dg * dg + db * db;
+        if (d < best) { best = d; hitFlashColormap[i] = (byte)j; }
+      }
+    }
   }
   // Puts every visible thing into the BSP tree, in the smallest node or
   // subsector that fully contains its sprite, so the renderer finds things
@@ -362,6 +379,9 @@ class Scene {
   // Half the width of the widest picture in an animation, loading the pictures
   // the first time an animation is seen. Remembered per animation.
   Dictionary<ThingType.DataEntry, double> spriteRadii = [];
+  // Pictures the cute world shows from every angle (see SpriteRadius); the
+  // renderer never mirrors these.
+  public HashSet<ShortString> cuteFacingOnly = [];
   double SpriteRadius(ThingType.DataEntry typeData) {
     if (spriteRadii.TryGetValue(typeData, out double radius)) return radius;
     foreach (var spritesForAngle in typeData.sprites) {
@@ -372,7 +392,17 @@ class Scene {
           // for itself in the other, so a missing lump never crashes a frame.
           var picture = real.wad.HasSprite(spriteName) ? real.wad.ReadSprite(spriteName) : cuteArt.wad.ReadSprite(spriteName);
           real.sprites[spriteName] = picture;
-          cuteArt.sprites[spriteName] = cuteArt.wad.HasSprite(spriteName) ? cuteArt.wad.ReadSprite(spriteName) : picture;
+          // Doom's monsters have a picture per angle (POSSA1, POSSA2A8...), but
+          // the cute ones are drawn facing you only (POSSA0). Then the cute
+          // world shows that one picture from every angle, never mirrored.
+          string n = spriteName.ToString();
+          string facing = n.Length >= 5 ? n[..5] + "0" : null;
+          if (facing != null && !n.EndsWith('0') && !real.wad.HasSprite(facing) && cuteArt.wad.HasSprite(facing)) {
+            cuteArt.sprites[spriteName] = cuteArt.wad.ReadSprite(facing);
+            cuteFacingOnly.Add(spriteName);
+          } else {
+            cuteArt.sprites[spriteName] = cuteArt.wad.HasSprite(spriteName) ? cuteArt.wad.ReadSprite(spriteName) : picture;
+          }
         }
         // The wider of the two looks, so neither gets cut off at a BSP edge.
         radius = Math.Max(radius, Math.Max(real.sprites[spriteName].width, cuteArt.sprites[spriteName].width));

@@ -364,6 +364,11 @@ class Monster {
       if (kind.final) scene.bossDefeatedTimer = 1;   // the game is won (Scene.Update)
       return;
     }
+    // Every hit shows and sounds: the monster flashes bright for a few frames
+    // and you hear a thud. Flinching (the pain picture and pain cry) is still
+    // a chance, like Doom's, so a boss doesn't stop at every candy.
+    Body.flashUntil = scene.frameCount + 4;
+    PlaySound("DSPUNCH", player);
     // Getting hit wakes a monster up, and sometimes makes it flinch.
     if (state == State.Idle) {
       PlaySound(kind.seeSound, player);

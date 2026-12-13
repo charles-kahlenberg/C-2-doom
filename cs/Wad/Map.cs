@@ -182,7 +182,9 @@ record struct Thing: IMapComponent {
   //               showing picture number animFrame (monsters walking, dying...)
   //   hasZ, z   — if hasZ, the sprite's middle floats at height z instead of
   //               standing on the floor (projectiles)
+  //   flashUntil — drawn bright until this frame (a monster that just got hit)
   public bool hidden, hasZ;
+  public int flashUntil;
   public ThingType.DataEntry anim;
   public int animFrame;
   public double z;
