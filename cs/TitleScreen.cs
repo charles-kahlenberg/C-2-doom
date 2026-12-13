@@ -7,7 +7,7 @@
 //
 // After a minute on the title, reality slips through, like it does in the
 // game: the picture flickers over to art/title/title_real.png and stays, and
-// BackgroundMusic plays the track named "rust" instead of the cute songs.
+// BackgroundMusic plays "No Return to Light" instead of the cute songs.
 //
 // All positions are in Doom pixels (the 320 × 200 screen); Program.cs passes
 // where the screen starts in the window and `px`, window pixels per Doom pixel.

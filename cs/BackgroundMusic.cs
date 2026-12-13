@@ -11,9 +11,11 @@
 // which also plays in the cute world if it has no songs of its own).
 //
 // Title screen: once it turns to its real picture (TitleScreen.cs), the track
-// named "rust" plays alone, from art/sounds_real/, art/music/ or
-// art/music/real/. Rust is only for the title: it is never put in the cute
-// playlist or used as the real track, and it stops when the game starts.
+// "No Return to Light" plays alone, from art/sounds_real/, art/music/ or
+// art/music/real/ (art/sounds_real/No Return to Light.mp3, or .ogg/.wav/.flac;
+// case and underscores for spaces don't matter). It is only for the title:
+// it is never put in the cute playlist or used as the real track, and it
+// stops when the game starts.
 //
 // The volume is the title screen's MUSIC setting (GameSettings.cs).
 //
@@ -35,9 +37,9 @@ static class BackgroundMusic {
   static List<int> recent = [];       // the last songs played, newest last
   static Music? cute;                 // the cute song playing now
   static bool cutePaused;             // paused for a slip (or a V switch)
-  public static bool titleReal;       // the title's real picture shows: play rust
-  static string rustPath;             // the title's track (null = none)
-  static Music? rust;                 // ...while it plays
+  public static bool titleReal;       // the title's real picture shows: play its song
+  static string titleSongPath;             // the title's track (null = none)
+  static Music? titleSong;                 // ...while it plays
 
   // findArtFile turns "music/real.ogg" into its path (or null); findArtFolder
   // does the same for a folder such as "sounds".
@@ -48,8 +50,8 @@ static class BackgroundMusic {
     string realPath = find("real") ?? both;
 
     foreach (string folder in new[] { "sounds_real", "music", "music/real" }) {
-      if (rustPath == null && findArtFolder(folder) is string dir)
-        rustPath = Directory.GetFiles(dir).Order().FirstOrDefault(path => IsSongFile(path) && IsRust(path));
+      if (titleSongPath == null && findArtFolder(folder) is string dir)
+        titleSongPath = Directory.GetFiles(dir).Order().FirstOrDefault(path => IsSongFile(path) && IsTitleSong(path));
     }
     if (find("cute") is string cuteTrack) playlist.Add(cuteTrack);
     foreach (string folder in new[] { "sounds", "music/cute" }) {
@@ -67,13 +69,13 @@ static class BackgroundMusic {
     if (playlist.Count > 0) PlayNextCute();
   }
 
-  // A song file, not a Doom sound effect like DSSTEP.wav, and not the title's rust.
-  static bool IsSong(string path) => IsSongFile(path) && !IsRust(path)
+  // A song file, not a Doom sound effect like DSSTEP.wav, and not the title's song.
+  static bool IsSong(string path) => IsSongFile(path) && !IsTitleSong(path)
     && !Regex.IsMatch(Path.GetFileNameWithoutExtension(path), "^DS[A-Z0-9]{1,6}$", RegexOptions.IgnoreCase);
   static bool IsSongFile(string path) =>
     Extensions.Contains(Path.GetExtension(path).TrimStart('.').ToLowerInvariant());
-  public static bool IsRust(string path) =>
-    Path.GetFileNameWithoutExtension(path).Equals("rust", StringComparison.OrdinalIgnoreCase);
+  public static bool IsTitleSong(string path) => Regex.Replace(
+    Path.GetFileNameWithoutExtension(path).ToLowerInvariant(), "[ _-]+", " ").Trim() == "no return to light";
 
   // Picks the next song out of `count`: never one of the last two played (the
   // last one, with only two songs). `recent` is updated with the pick.
@@ -106,18 +108,18 @@ static class BackgroundMusic {
 
   // Once a frame: keeps the music streaming, the showing world's turned up.
   public static void Update() {
-    if (titleReal && rust == null && rustPath != null) {
-      var track = Raylib.LoadMusicStream(rustPath);
-      if (Raylib.IsMusicReady(track)) { Raylib.PlayMusicStream(track); rust = track; }
-      else rustPath = null;   // a file raylib can't read: stay quiet
+    if (titleReal && titleSong == null && titleSongPath != null) {
+      var track = Raylib.LoadMusicStream(titleSongPath);
+      if (Raylib.IsMusicReady(track)) { Raylib.PlayMusicStream(track); titleSong = track; }
+      else titleSongPath = null;   // a file raylib can't read: stay quiet
     }
-    if (rust is Music t) {
+    if (titleSong is Music t) {
       if (titleReal) {
         Raylib.SetMusicVolume(t, Volume);
         Raylib.UpdateMusicStream(t);
       } else {
-        Raylib.UnloadMusicStream(t);   // the game started: rust is title-only
-        rust = null;
+        Raylib.UnloadMusicStream(t);   // the game started: the title song is title-only
+        titleSong = null;
       }
     }
     if (real is Music r) {
@@ -138,6 +140,6 @@ static class BackgroundMusic {
   public static void Close() {
     if (real is Music r) Raylib.UnloadMusicStream(r);
     if (cute is Music c) Raylib.UnloadMusicStream(c);
-    if (rust is Music t) Raylib.UnloadMusicStream(t);
+    if (titleSong is Music t) Raylib.UnloadMusicStream(t);
   }
 }

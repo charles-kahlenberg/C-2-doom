@@ -15,8 +15,8 @@ documentation.
 Enter, or the mouse; Esc goes back a page, or quits from the main page. SETTINGS sets music
 volume, sound volume and mouse speed (0-10, Left/Right or click), saved to `settings.txt` next to
 `doom1.wad`. CREDITS shows `art/title/credits.txt`, which you can edit. After a minute on the
-title the picture slips to the real world and the track named `rust` (`art/sounds_real/rust.mp3`,
-or `.ogg`/`.wav`/`.flac`) plays; rust is never used during the game. The pictures are
+title the picture slips to the real world and "No Return to Light" plays
+(`art/sounds_real/No Return to Light.mp3`, or `.ogg`/`.wav`/`.flac`); it is never used during the game. The pictures are
 `art/title/title_cute.png` and `title_real.png` (320x200, drawn by `tools/draw_title.py`, fine to
 repaint). Naming a map on the command line (`dotnet run -- 0 E1M3`) skips the title.
 
