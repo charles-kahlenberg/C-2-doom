@@ -6,10 +6,19 @@ Independent-study Doom clone in C#. Based on [kfdf/fake-doom](https://github.com
 documentation.
 
 - **Placeholder art and sound:** `cute.wad` (converted from `doom1.wad`) and everything in
-  `art/placeholder/` (drawn from simple shapes, no outside images or AI image models) were made
+  `art/placeholder/`, plus the title pictures in `art/title/` (drawn from simple shapes, no outside images or AI image models) were made
   with Claude, using the scripts in `tools/`. It is all placeholder, to be replaced.
 - **Documentation:** the explanatory comments in `cs/` (the `C#:` notes, section comments and file
   headers), `ROADMAP.md` and the files in `art/palette/` were written or drafted with Claude.
+
+**Title screen:** the game opens on a menu (START GAME, SETTINGS, CREDITS): Up/Down or W/S and
+Enter, or the mouse; Esc goes back a page, or quits from the main page. SETTINGS sets music
+volume, sound volume and mouse speed (0-10, Left/Right or click), saved to `settings.txt` next to
+`doom1.wad`. CREDITS shows `art/title/credits.txt`, which you can edit. After a minute on the
+title the picture slips to the real world and the track named `rust` (`art/sounds_real/rust.mp3`,
+or `.ogg`/`.wav`/`.flac`) plays; rust is never used during the game. The pictures are
+`art/title/title_cute.png` and `title_real.png` (320x200, drawn by `tools/draw_title.py`, fine to
+repaint). Naming a map on the command line (`dotnet run -- 0 E1M3`) skips the title.
 
 **Controls:** WASD to move (A/D strafe), mouse to look around. Left Shift for slow movement.
 Left click or Left Ctrl to fire (aim up and down with the mouse).
@@ -34,8 +43,8 @@ be swapped the same way: a WAV named after the sound's lump (for example `DSDORO
 (`.mp3`, `.ogg`, `.wav` or `.flac`) in `art/sounds/` or `art/music/cute/`, played on shuffle: a song
 can't come back until two others have played, and it pauses during slips. The real world loops
 `art/music/real.ogg` (or `art/music/music.ogg`, which the cute world also plays if it has no songs).
-The game stays quiet with no music files. The volume is `Volume`
-in `cs/BackgroundMusic.cs` (0.4 now).
+The game stays quiet with no music files. The volume is the title screen's MUSIC setting
+(4 of 10 by default).
 
 **Floors:** the six floors are `floors.wad`, loaded on top of `doom1.wad` automatically (they
 replace E1M1-E1M6, and beating E1M6 wins). They're laid out like a school: hallways with classrooms

@@ -167,6 +167,9 @@ Raylib.SetWindowState(ConfigFlags.ResizableWindow | ConfigFlags.MaximizedWindow)
 // Doom ran at 35 frames per second, and all movement speeds assume that.
 Raylib.SetTargetFPS(35);
 // Sound effects come from the WAD too (see Sounds.cs).
+// The title screen's settings (music and sound volume, mouse speed) live in
+// settings.txt next to doom1.wad.
+GameSettings.Load(Path.Join(Path.GetDirectoryName(FindFile("doom1.wad")), "settings.txt"));
 Sounds.Init(wad, cuteWad, findArt);
 BackgroundMusic.Init(findArt, findArtFolder);
 
@@ -334,11 +337,42 @@ string nextMapName() {
   return $"E{mapName[1]}M{(map == 9 ? 4 : map + 1)}";
 }
 
+// The title screen (TitleScreen.cs) comes first, unless a map was named on
+// the command line (`dotnet run -- 0 E1M3` jumps straight in, as before).
+// On the title the mouse pointer shows, and Esc goes back a page instead of
+// closing the window straight away.
+bool onTitle = startMap == null;
+TitleScreen.Init(findArt, load);
+if (onTitle) {
+  Raylib.EnableCursor();
+  Raylib.SetExitKey(KeyboardKey.Null);
+}
+
 // ---------------------------------------------------------------------------
 // 4. The game loop — every pass is one frame. Runs until the window is closed
 //    (or Esc is pressed). `!` means "not".
 // ---------------------------------------------------------------------------
-while (!Raylib.WindowShouldClose()) {
+while (!Raylib.WindowShouldClose() && !TitleScreen.quit) {
+  // --- Title screen: the menu runs instead of the game until START GAME ------
+  if (onTitle) {
+    if (Raylib.IsWindowResized()) (position, scale) = getPositionAndScale();
+    float titlePx = canvas.Texture.Width * scale / 320;
+    if (TitleScreen.Update(position, titlePx)) {
+      onTitle = false;
+      BackgroundMusic.titleReal = false;
+      Raylib.DisableCursor();
+      Raylib.SetExitKey(KeyboardKey.Escape);
+      Raylib.GetMouseDelta();   // forget the pointer's last move, so the view doesn't jump
+    } else {
+      BackgroundMusic.titleReal = TitleScreen.real;
+      BackgroundMusic.Update();
+      Raylib.BeginDrawing();
+      // The cursor is the kid's grin from the status bar (cute or real).
+      TitleScreen.Draw(position, titlePx, faceStrips[TitleScreen.real ? 0 : 1][0][1]);
+      Raylib.EndDrawing();
+      continue;
+    }
+  }
   // --- Read input -----------------------------------------------------------
   // IsKeyPressed = true only on the FIRST frame a key goes down. Use it for
   //                toggles, or holding the key would flip it 35 times a second.
@@ -535,6 +569,7 @@ while (!Raylib.WindowShouldClose()) {
 }
 // The loop ended (window closed): free the textures and close the window.
 Raylib.UnloadRenderTexture(canvas);
+TitleScreen.Unload();
 foreach (var (idle, fire) in weaponTextures.SelectMany(look => look)) {
   Raylib.UnloadTexture(idle);
   foreach (var frame in fire) if (frame.Id != idle.Id) Raylib.UnloadTexture(frame);

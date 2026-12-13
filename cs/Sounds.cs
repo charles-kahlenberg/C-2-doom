@@ -70,6 +70,7 @@ static class Sounds {
   // in art/sounds/ (cute world) or art/sounds_real/ (real world) wins over the
   // WAD, and the other world's file is used if neither world has one.
   public static void Play(string name, double volume = 1, double pan = 0.5, double pitch = 1) {
+    volume *= GameSettings.SoundVolume;   // the title screen's SOUND setting
     if (wad == null || volume <= 0) return;
     var key = (name, Scene.cute);
     if (!loaded.TryGetValue(key, out var sound)) {

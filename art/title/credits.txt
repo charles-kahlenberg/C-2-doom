@@ -1,0 +1,6 @@
+C^2 DOOM
+Made by: (add your names here)
+Based on fake-doom by kfdf (MIT license)
+Doom by id Software
+Music: (add the songs' artists here)
+Placeholder art, sound and documentation: Claude (Anthropic)

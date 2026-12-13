@@ -10,3 +10,4 @@ bin
 !art/cute-art.wad
 !art/real-art.wad
 __pycache__/
+settings.txt

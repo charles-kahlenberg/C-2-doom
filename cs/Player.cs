@@ -257,9 +257,10 @@ class Player {
     }
     
     // --- Step B3: turn horizontally with the mouse ---------------------------
-    // mouseDx = how many pixels the mouse moved right this frame; 0.2 is the
-    // sensitivity (degrees per pixel). Mouse right → angle goes down → turn right.
-    angle -= (input.mouseDx * 0.2);
+    // mouseDx = how many pixels the mouse moved right this frame; MouseSpeed is
+    // the sensitivity (degrees per pixel, 0.2 at the title screen's default
+    // MOUSE setting of 5). Mouse right → angle goes down → turn right.
+    angle -= (input.mouseDx * GameSettings.MouseSpeed);
     // Wrap back into 0..360. C#: `%` is the remainder, and it works on doubles too.
     // A negative number's remainder is negative (-10 % 360 == -10), so adding
     // 360 and taking the remainder again makes it positive.
@@ -268,7 +269,7 @@ class Player {
     // --- Step B4: turn vertically with the mouse -----------------------------
     // Screen Y grows downward, so moving the mouse up gives a negative mouseDy.
     // Subtracting flips it: mouse up → vertAngle goes up → you look up.
-    vertAngle -= input.mouseDy * 0.005;
+    vertAngle -= input.mouseDy * 0.025 * GameSettings.MouseSpeed;   // 0.005 at the default
     // C#: Math.Clamp(value, min, max) keeps value inside min..max.
     vertAngle = Math.Clamp(vertAngle, -1, 1);
     

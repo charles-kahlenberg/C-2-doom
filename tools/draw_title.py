@@ -1,0 +1,223 @@
+"""Draws the title screen picture in both looks:
+
+  art/title/title_cute.png  (crayon, the kid's drawing)
+  art/title/title_real.png  (the same picture, grim)
+
+Both are 320x200, the game's screen. The kid with the glasses from the status
+bar face stands on a hill of rubble in the middle right, the school's guards,
+scientists, dogs and a creature climb up at him, and the logo sits on top. The
+left third is kept quiet for the menu (START GAME, SETTINGS, CREDITS), which
+the game draws over the picture.
+
+Repaint either PNG freely; the game just loads them. Re-running this script
+overwrites them.
+    python3 tools/draw_title.py
+"""
+import math
+import os
+import random
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "placeholders"))
+from PIL import Image, ImageDraw, ImageFont, ImageFilter  # noqa: E402
+import draw  # noqa: E402
+from draw import poly, ell, rect, ink, dot, stroke, render  # noqa: E402
+import figures  # noqa: E402
+
+W, H = 320, 200
+OUT = os.path.join(HERE, "..", "art", "title")
+
+
+def move(parts, s, dx, dy, flip=False, box_w=48):
+    """Scales a figure's parts by s and shifts them (Doom pixels)."""
+    def pt(x, y):
+        if flip:
+            x = box_w - x
+        return (x * s + dx, y * s + dy)
+    out = []
+    for p in parts:
+        q = dict(p)
+        k, g = p["kind"], p["geom"]
+        if k == "ell":
+            cx, cy, rx, ry = g
+            q["geom"] = (*pt(cx, cy), rx * s, ry * s)
+        elif k == "dot":
+            x, y, r = g
+            q["geom"] = (*pt(x, y), r * s)
+        else:
+            q["geom"] = [pt(x, y) for x, y in g]
+        if "w" in p:
+            q["w"] = p["w"] * s
+        if "ow" in p:
+            q["ow"] = p["ow"] * min(1.0, s)
+        out.append(q)
+    return out
+
+
+def kid():
+    """The player: the status bar face's kid (glasses, messy hair), arm
+    raised with the slingshot, facing the crowd. 48x64 box."""
+    figures.PEOPLE["kid"] = dict(
+        shirt=((90, 180, 90), (70, 78, 58)), pants=((70, 100, 190), (46, 52, 66)),
+        hat="hair", hatcol=((110, 70, 40), (78, 52, 34)), glasses=True,
+        gun=None, w=1.0, h=1.0, blood=0)
+    p = figures.person("kid", leg=-0.6, arms="up", face="mad")
+    # messier hair on top: a few spikes, like the face sprite
+    for x0, x1, tip in ((17, 22, (16, 1)), (21, 27, (24, -1)), (26, 31, (32, 1)), (19, 24, (12, 4))):
+        p.append(poly([(x0, 8), (x1, 8), tip], ((110, 70, 40)), (78, 52, 34)))
+    # a slingshot held up high
+    p.append(stroke([(40, 8), (40, -2)], 1.6, (150, 90, 40), (60, 60, 64)))
+    p.append(stroke([(40, -2), (37, -8)], 1.4, (150, 90, 40), (60, 60, 64)))
+    p.append(stroke([(40, -2), (43, -8)], 1.4, (150, 90, 40), (60, 60, 64)))
+    p.append(ink([(37, -8), (40, -5), (43, -8)], .5, col=(200, 60, 60)))
+    return p
+
+
+def logo_mask(text, size, scale):
+    """The logo's letters as a mask at render resolution (draw.SS)."""
+    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", size * scale)
+    box = font.getbbox(text)
+    m = Image.new("L", (box[2] + 8 * scale, box[3] + 8 * scale), 0)
+    ImageDraw.Draw(m).text((4 * scale, 0), text, font=font, fill=255)
+    return m
+
+
+def draw_logo(look, seed):
+    """'C² DOOM' lettering, wobbly crayon or bloody steel. Returns RGBA at
+    final size."""
+    ss = draw.SS
+    rng = random.Random(seed)
+    big = logo_mask("C", 34, ss)
+    sup = logo_mask("2", 17, ss)
+    doom = logo_mask("DOOM", 34, ss)
+    gap = 3 * ss
+    w = big.width - 5 * ss + sup.width + gap + doom.width
+    h = max(big.height, doom.height)
+    m = Image.new("L", (w, h), 0)
+    m.paste(big, (0, 0))
+    m.paste(sup, (big.width - 7 * ss, 0))
+    m.paste(doom, (big.width - 5 * ss + sup.width + gap, 0))
+    # tilt the letters a little, like the box art's lettering
+    m = m.transform(m.size, Image.AFFINE, (1, -0.12, 0.06 * m.height, 0, 1, 0), Image.BILINEAR)
+    m = m.point(lambda v: 255 if v > 120 else 0)
+    if look == "cute":
+        # wobble the edges: shift rows by a slow wave
+        wob = Image.new("L", m.size, 0)
+        for y in range(m.height):
+            off = int(math.sin(y / (7 * ss)) * ss * .6 + rng.uniform(-.3, .3) * ss)
+            wob.paste(m.crop((0, y, m.width, y + 1)), (off, y))
+        m = wob
+        fill = draw._cute_fill(m, (240, 80, 60), rng, 1.0, False)
+        out = Image.new("RGBA", m.size, (0, 0, 0, 0))
+        edge = m.filter(ImageFilter.MaxFilter(9))
+        black = Image.new("RGBA", m.size, draw.INK + (255,))
+        out.paste(black, (0, 0), edge)
+        out.alpha_composite(fill)
+        # highlight squiggle across the letters
+        hl = Image.new("RGBA", m.size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(hl)
+        for i in range(3):
+            y = m.height * (.28 + i * .05)
+            pts = [(x, y + math.sin(x / (5 * ss)) * ss) for x in range(0, m.width, ss)]
+            d.line(pts, fill=(255, 220, 90, 255), width=int(.8 * ss))
+        a = Image.eval(hl.getchannel("A"), lambda v: v)
+        from PIL import ImageChops
+        hl.putalpha(ImageChops.multiply(a, m))
+        out.alpha_composite(hl)
+    else:
+        part = dict(real=(120, 116, 112), blood=6)
+        fill = draw._real_fill(m, (130, 124, 116), rng, part)
+        # steel: lighter top half
+        top = Image.linear_gradient("L").resize(m.size).point(lambda v: max(0, 120 - v))
+        light = Image.new("RGBA", m.size, (220, 214, 200, 255))
+        light.putalpha(top)
+        from PIL import ImageChops
+        light.putalpha(ImageChops.multiply(light.getchannel("A"), m))
+        out = Image.new("RGBA", m.size, (0, 0, 0, 0))
+        edge = m.filter(ImageFilter.MaxFilter(7))
+        out.paste(Image.new("RGBA", m.size, (20, 8, 6, 255)), (0, 0), edge)
+        out.alpha_composite(fill)
+        out.alpha_composite(light)
+    return out.resize((out.width // ss, out.height // ss), Image.BOX)
+
+
+def scene():
+    """Everything but the logo, back to front."""
+    p = []
+    # sky: wide bands, sunset in cute, smoke and fire in real
+    bands = [((120, 170, 240), (44, 30, 30)), ((170, 150, 230), (70, 36, 26)),
+             ((250, 170, 120), (120, 50, 24)), ((255, 210, 120), (170, 80, 30))]
+    for i, (c, r) in enumerate(bands):
+        y0, y1 = -4 + i * 30, 30 + i * 30
+        p.append(rect(-4, y0, W + 4, y1 + 6, c, r, ow=0))
+    # a sun (cute) that reads as a fire glow in real
+    p.append(ell(250, 92, 26, 26, (255, 236, 110), (220, 120, 40), ow=1.2))
+    # far school building, a dark block with windows, left of center
+    p.append(poly([(-4, 128), (-4, 82), (40, 82), (40, 70), (70, 70), (70, 82), (118, 82), (118, 128)],
+                  (230, 170, 140), (58, 46, 40)))
+    p.append(poly([(48, 70), (55, 58), (62, 70)], (220, 80, 70), (40, 30, 28)))   # bell tower roof
+    for x in range(6, 112, 14):
+        for y in (90, 106):
+            p.append(rect(x, y, x + 8, y + 9, (255, 240, 160), (230, 150, 60), ow=.8))
+    # mountains behind the hill
+    p.append(poly([(100, 140), (150, 86), (180, 108), (215, 72), (262, 116), (300, 90), (330, 120), (330, 150), (100, 150)],
+                  (150, 120, 190), (54, 40, 40)))
+    # ground
+    p.append(rect(-4, 132, W + 4, H + 4, (120, 200, 100), (66, 52, 40), ow=0))
+    # the hill the kid stands on, rubble in real
+    p.append(poly([(120, 204), (150, 150), (182, 120), (205, 108), (230, 112), (258, 130), (290, 160), (325, 204)],
+                  (170, 130, 80), (84, 64, 48)))
+    rng = random.Random(4)
+    for _ in range(26):
+        x = rng.uniform(140, 300)
+        top = 108 + abs(x - 212) * .55
+        y = rng.uniform(top + 8, 196)
+        r = rng.uniform(2.5, 5)
+        p.append(ell(x, y, r * 1.3, r, (200, 160, 110), (60, 54, 50), ow=.8))
+    # the crowd climbing up (drawn before the kid)
+    G = figures.person
+    crowd = [
+        (G("guard", leg=.5, arms="up", face="mad"), .95, 142, 118, False),
+        (G("scientist", leg=-.4, arms="up", face="mad"), .9, 240, 112, True),
+        (G("guard", leg=-.3, arms="up", face="mad"), .95, 118, 150, False),
+        (G("heavy", leg=.2, arms="up", face="mad"), 1.1, 160, 140, False),
+        (G("scientist", leg=.4, arms="up", face="ow"), .95, 266, 138, True),
+        (G("guard", leg=-.6, arms="up", face="mad"), 1.05, 228, 148, True),
+    ]
+    for parts, s, x, y, flip in crowd:
+        p += move(parts, s, x, y, flip)
+    p += move(figures.dog(leg=.6, mouth="open", face="mad"), .9, 100, 164)
+    p += move(figures.creature(phase=.3, mouth="open", face="mad"), .95, 262, 126, True, 64)
+    # the hero on top
+    p += move(kid(), 1.25, 182, 34)
+    # a few grass tufts (cute) / embers (real) in the corners
+    for x in (10, 30, 70, 100, 300, 312):
+        p.append(stroke([(x, 198), (x + 2, 190)], 1, (60, 150, 60), (200, 90, 30)))
+    return p
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    parts = scene()
+    for look in ("cute", "real"):
+        img = render(parts, (W, H), look, seed=7)
+        bg = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+        bg.alpha_composite(img)
+        img = bg
+        logo = draw_logo(look, seed=3)
+        img.alpha_composite(logo, ((W - logo.width) // 2 + 10, 4))
+        if look == "real":
+            # darken the edges, the left side most (that's where the menu goes)
+            shade = Image.new("L", (W, H), 0)
+            d = ImageDraw.Draw(shade)
+            for x in range(W):
+                d.line((x, 0, x, H), fill=int(max(0, 110 - x * 1.0)))
+            img.paste((0, 0, 0, 255), (0, 0), shade)
+        path = os.path.join(OUT, f"title_{look}.png")
+        img.convert("RGB").save(path)
+        print(path)
+
+
+if __name__ == "__main__":
+    main()
