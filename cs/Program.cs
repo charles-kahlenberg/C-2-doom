@@ -149,14 +149,16 @@ var palette = overbrightPalette;   // the palette currently in use
 // `new` creates an object from a class.
 var input = new InputState();
 var player = new Player(scene);
-// The 3D view is drawn at 320×200 (Doom's original resolution) on 1 thread.
+// The screen is Doom's 320×200: the 3D view is the top 320×168 of it, drawn on
+// 1 thread, and the status bar fills the 32 rows under it (see drawStatusBar).
 // PageUp/PageDown change the resolution; Home/End change the thread count.
-var renderers = new Renderers(scene, player, 320, 200, 1);
+const int barTop = 168;
+var renderers = new Renderers(scene, player, 320, barTop, 1);
 
 // ---------------------------------------------------------------------------
 // 3. Open the window (Raylib handles the window, keyboard, mouse and drawing)
 // ---------------------------------------------------------------------------
-Raylib.InitWindow(renderers.width * 2, renderers.height * 2, "Fake Doom");
+Raylib.InitWindow(renderers.width * 2, renderers.width * 2 * 200 / 320, "Fake Doom");
 // Hide the mouse pointer and lock it to the window, so it can move forever
 // (for mouse look) without hitting the edge of the screen.
 Raylib.DisableCursor();
@@ -167,7 +169,7 @@ Raylib.SetTargetFPS(35);
 // Sound effects come from the WAD too (see Sounds.cs).
 Sounds.Init(wad, cuteWad);
 
-// canvas = a texture on the graphics card the size of our 320×200 image.
+// canvas = a texture on the graphics card the size of our 320×168 view.
 // pixels = our copy of that image in normal memory, one uint color per pixel.
 // Each frame: renderer fills `pixels` → copied into `canvas` → stretched to the window.
 var canvas = Raylib.LoadRenderTexture(renderers.width, renderers.height);
@@ -200,16 +202,60 @@ string[] faceNames = ["health0", "health1", "health2", "health3", "health4", "hu
 var faceTextures = new[] { "face_real", "face" }.Select(folder => faceNames
   .Select(n => findArt($"hud/{folder}/{n}.png"))
   .Select(path => path == null ? (Texture2D?)null : load(path)).ToArray()).ToArray();
+// The status bar, laid out like Doom's: art/hud/statusbar_real.png and
+// statusbar.png (cute). Each picture is the 320 × 32 bar, a 1-pixel gap, then
+// the 40 × 32 ARMS panel, which goes over the FRAG box as in Doom's single player.
+var barTextures = new[] { "statusbar_real", "statusbar" }
+  .Select(n => findArt($"hud/{n}.png"))
+  .Select(path => path == null ? (Texture2D?)null : load(path)).ToArray();
+// Its numbers, [0] = real, [1] = cute. The real world uses Doom's own number
+// pictures from the WAD: STTNUM (big red), STYSNUM (small yellow) and STGNUM
+// (small gray, weapons you don't have). The cute world uses crayon numbers from
+// art/hud/numbers/ (tools/draw_hud_numbers.py). Index 10 of a big set is the %.
+Texture2D? cuteNumber(string name) => findArt($"hud/numbers/{name}.png") is string path ? load(path) : null;
+Texture2D?[][] bigNumbers = [
+  [.. Enumerable.Range(0, 10).Select(i => wadPicture($"STTNUM{i}")), wadPicture("STTPRCNT")],
+  [.. Enumerable.Range(0, 10).Select(i => cuteNumber($"big_{i}")), cuteNumber("big_percent")],
+];
+Texture2D?[][] smallNumbers = [
+  [.. Enumerable.Range(0, 10).Select(i => wadPicture($"STYSNUM{i}"))],
+  [.. Enumerable.Range(0, 10).Select(i => cuteNumber($"small_{i}"))],
+];
+Texture2D?[][] grayNumbers = [
+  [.. Enumerable.Range(0, 10).Select(i => wadPicture($"STGNUM{i}"))],
+  [.. Enumerable.Range(0, 10).Select(i => cuteNumber($"small_gray_{i}"))],
+];
+// A picture lump from the WAD as a texture (see-through where it has no
+// pixels), or null if the WAD doesn't have it.
+Texture2D? wadPicture(string name) {
+  var picture = wad.ReadPicture(name);
+  if (picture == null) return null;
+  var rgba = new uint[picture.width * picture.height];
+  for (int col = 0; col < picture.width; col++) {
+    foreach (var post in picture.EnumeratePosts(col)) {
+      var data = post.pixels.Span;
+      for (int row = post.from, i = 1; row < post.upto && row < picture.height; row++, i++) {
+        rgba[row * picture.width + col] = normalPalette[data[i]];
+      }
+    }
+  }
+  var image = Raylib.GenImageColor(picture.width, picture.height, Color.Blank);
+  var texture = Raylib.LoadTextureFromImage(image);
+  Raylib.UnloadImage(image);
+  Raylib.UpdateTexture(texture, rgba);
+  return texture;
+}
 // C#: a function can return two values at once as a "tuple": (Vector2, float).
 // `var (position, scale) = ...` unpacks them into two variables.
 var (position, scale) = getPositionAndScale();
-// Works out how big to draw the canvas so it fills the window without stretching,
-// with dark bars on the sides or top/bottom ("letterboxing").
+// Works out how big to draw the 320×200 screen (the canvas plus the status bar
+// under it) so it fills the window without stretching, with dark bars on the
+// sides or top/bottom ("letterboxing").
 (Vector2, float) getPositionAndScale() {
   float windowWidth = Raylib.GetRenderWidth();
   float windowHeight = Raylib.GetRenderHeight();
   float canvasWidth = canvas.Texture.Width;
-  float canvasHeight = canvas.Texture.Height;
+  float canvasHeight = canvasWidth * 200 / 320;
   if (windowWidth / windowHeight > canvasWidth / canvasHeight) {
     float scale = windowHeight / canvasHeight;
     float offset = (windowWidth - scale * canvasWidth) / 2;
@@ -469,8 +515,8 @@ foreach (var (idle, fire) in weaponTextures.SelectMany(look => look)) {
   Raylib.UnloadTexture(idle);
   foreach (var frame in fire) if (frame.Id != idle.Id) Raylib.UnloadTexture(frame);
 }
-foreach (var face in faceTextures.SelectMany(look => look)) {
-  if (face is Texture2D f) Raylib.UnloadTexture(f);
+foreach (var hudTexture in faceTextures.Concat(bigNumbers).Concat(smallNumbers).Concat(grayNumbers).SelectMany(look => look).Concat(barTextures)) {
+  if (hudTexture is Texture2D t) Raylib.UnloadTexture(t);
 }
 Sounds.Close();
 Raylib.CloseWindow();
@@ -522,19 +568,47 @@ void drawPixels() {
   Raylib.BeginDrawing();
   Raylib.ClearBackground(Color.DarkGray);
   Raylib.DrawTextureEx(canvas.Texture, position, 0, scale, Color.White);
-  if (!showMap) drawWeaponAndHud();
+  drawWeaponAndHud(showMap);
   Raylib.EndDrawing();
 }
 
-// The weapon sprite at the bottom center, plus health and ammo along the bottom.
+// The weapon sprite, the status bar, then screen flashes and messages on top.
 // All positions are in "Doom pixels": the screen is 320 × 200 of them, whatever
 // the window size or the PageUp/PageDown resolution. `px` converts Doom pixels
 // to window pixels, and everything is measured from `position` (the top-left
 // corner of the game image inside the letterbox bars).
 const float weaponScale = 0.6f;   // see drawWeaponAndHud
-void drawWeaponAndHud() {
+void drawWeaponAndHud(bool mapOpen) {
   float px = canvas.Texture.Width * scale / 320;
+  if (!mapOpen) drawWeapon(px);
+  drawStatusBar(px);
 
+  // Screen flashes: red when hurt (stronger for bigger hits), yellow on a pickup.
+  // C#: `new Color(r, g, b, alpha)`; alpha 0 = invisible, 255 = solid.
+  int w = (int)(320 * px), h = (int)(200 * px);
+  if (player.hurtTimer > 0) {
+    Raylib.DrawRectangle((int)position.X, (int)position.Y, w, h, new Color(255, 0, 0, Math.Min(160, player.hurtTimer * 8)));
+  }
+  // A glow stick you looked at: a white flash that fades fast.
+  if (player.flashTimer > 0) {
+    Raylib.DrawRectangle((int)position.X, (int)position.Y, w, h, new Color(255, 255, 255, Math.Min(230, player.flashTimer * 30)));
+  }
+  if (player.pickupTimer > 0) {
+    Raylib.DrawRectangle((int)position.X, (int)position.Y, w, h, new Color(255, 230, 0, 40));
+  }
+  // Big message in the middle of the screen.
+  string message =
+    won ? "YOU WIN!" :
+    player.health <= 0 ? "YOU DIED" : null;
+  if (message != null) {
+    int bigFont = (int)(24 * px), fontSize = (int)(10 * px);
+    hudText(message, (int)(position.X + 160 * px) - Raylib.MeasureText(message, bigFont) / 2, (int)(position.Y + 70 * px), bigFont);
+    string hint = "click to start again from floor 1";
+    hudText(hint, (int)(position.X + 160 * px) - Raylib.MeasureText(hint, fontSize) / 2, (int)(position.Y + 100 * px), fontSize);
+  }
+}
+// The weapon sprite at the bottom center of the 3D view, just above the status bar.
+void drawWeapon(float px) {
   // Show the "fired" frame for the first half of the cooldown after a shot,
   // and kick the weapon down 4 Doom pixels for the first few frames.
   // C#: `cond ? a : b` picks a if cond is true, else b.
@@ -561,59 +635,68 @@ void drawWeaponAndHud() {
   // (its pistol is ~60 Doom pixels tall), still centered on the bottom edge.
   var spritePos = position + new Vector2(
     (320 - sprite.Width * weaponScale) / 2f * px,      // centered left-to-right
-    (200 - sprite.Height * weaponScale + kick) * px);  // sitting on the bottom edge
+    (barTop - sprite.Height * weaponScale + kick) * px);  // sitting on the status bar
   Raylib.DrawTextureEx(sprite, spritePos, 0, px * weaponScale, Color.White);
-
-  // HUD text: health bottom-left, ammo bottom-right.
-  int fontSize = (int)(10 * px);
-  int textY = (int)(position.Y + 186 * px);
-  hudText($"HEALTH {player.health}", (int)(position.X + 6 * px), textY, fontSize);
-  // The weapon's name, then its ammo (melee weapons have none), each in the
-  // world that's showing, so they change with V and with slips. The slingshot
-  // shows its ammo's name instead: candy, which is really crossbow bolts.
-  var weapon = player.CurrentWeapon;
-  var ammoName = Player.AmmoNames[(int)weapon.ammoType];
-  string label = weapon.ammoType == Player.AmmoType.Candy ? (Scene.cute ? ammoName.cute : ammoName.real)
-    : Scene.cute ? weapon.name : weapon.realName;
-  string ammoText = weapon.ammoType == Player.AmmoType.None ? label : $"{label} {player.CurrentAmmo}";
-  // MeasureText = how wide the text will be, so it can end 6 Doom pixels from the right edge.
-  hudText(ammoText, (int)(position.X + 314 * px) - Raylib.MeasureText(ammoText, fontSize), textY, fontSize);
-  // Throwables, above health, one per line (water balloons, then glow sticks),
-  // so the long real-world names (GRENADES, FLASH) stay short lines.
-  var (balloons, glow) = (Player.AmmoNames[(int)Player.AmmoType.Balloons], Player.AmmoNames[(int)Player.AmmoType.GlowSticks]);
-  string balloonText = $"{(Scene.cute ? balloons.cute : balloons.real)} {player.ammo[(int)Player.AmmoType.Balloons]}";
-  string glowText = $"{(Scene.cute ? glow.cute : glow.real)} {player.ammo[(int)Player.AmmoType.GlowSticks]}";
-  hudText(balloonText, (int)(position.X + 6 * px), (int)(position.Y + 162 * px), fontSize);
-  hudText(glowText, (int)(position.X + 6 * px), (int)(position.Y + 174 * px), fontSize);
-  // The face goes just right of the widest of those three lines, whatever
-  // their names, so no text ever runs into it.
-  int leftWidth = new[] { $"HEALTH {player.health}", balloonText, glowText }.Max(t => Raylib.MeasureText(t, fontSize));
-  float faceR = 9 * px, faceHalf = faceR * 1.6f;   // the portrait is drawn 1.6 x the smiley's radius
-  drawFace(new Vector2(position.X + 6 * px + leftWidth + 4 * px + faceHalf, position.Y + 179 * px), faceR);
-
-  // Screen flashes: red when hurt (stronger for bigger hits), yellow on a pickup.
-  // C#: `new Color(r, g, b, alpha)`; alpha 0 = invisible, 255 = solid.
-  int w = (int)(320 * px), h = (int)(200 * px);
-  if (player.hurtTimer > 0) {
-    Raylib.DrawRectangle((int)position.X, (int)position.Y, w, h, new Color(255, 0, 0, Math.Min(160, player.hurtTimer * 8)));
+}
+// The status bar under the 3D view, in the world that's showing (so it changes
+// with V and with slips). Positions are Doom's own (st_stuff.c), measured from
+// the bar's top-left corner, so the numbers land in the boxes drawn on the bar.
+//   AMMO    the weapon in your hands (blank for hands and the candy cane)
+//   HEALTH  with a %
+//   ARMS    over FRAG: 2-5 for the slingshot, candy cane, bubble blower and
+//           super soaker, bright once you have them
+//   face    in the black box
+//   ARMOR   there's no armor, so it counts glow sticks (flash grenades)
+//   keys    the three small boxes stay empty (there are no keys)
+//   table   ammo / most you can carry, one row per ammo kind; the rows Doom
+//           calls BULL, SHEL, RCKT, CELL hold candy, water, balloons, bubbles
+void drawStatusBar(float px) {
+  int look = Scene.cute ? 1 : 0;
+  // Doom pixels → a window rectangle.
+  Rectangle at(float x, float y, float w, float h) => new(position.X + x * px, position.Y + (barTop + y) * px, w * px, h * px);
+  if (barTextures[look] is Texture2D bar) {
+    float k = bar.Height / 32f;   // a picture drawn bigger than Doom's 32 rows still fits
+    Raylib.DrawTexturePro(bar, new Rectangle(0, 0, 320 * k, 32 * k), at(0, 0, 320, 32), Vector2.Zero, 0, Color.White);
+    if (bar.Width >= 361 * k) {
+      Raylib.DrawTexturePro(bar, new Rectangle(321 * k, 0, 40 * k, 32 * k), at(104, 0, 40, 32), Vector2.Zero, 0, Color.White);
+    }
+  } else {
+    Raylib.DrawRectangle((int)position.X, (int)(position.Y + barTop * px), (int)(320 * px), (int)(32 * px), Color.DarkGray);
   }
-  // A glow stick you looked at: a white flash that fades fast.
-  if (player.flashTimer > 0) {
-    Raylib.DrawRectangle((int)position.X, (int)position.Y, w, h, new Color(255, 255, 255, Math.Min(230, player.flashTimer * 30)));
+  // A set of numbers falls back to the other world's when its pictures are missing.
+  Texture2D?[] numbers(Texture2D?[][] sets) => sets[look].All(t => t != null) ? sets[look] : sets[1 - look];
+  var (big, small, gray) = (numbers(bigNumbers), numbers(smallNumbers), numbers(grayNumbers));
+  // A number whose last digit ends at Doom x `right`, each digit w × h Doom pixels.
+  void number(int value, float right, float y, Texture2D?[] digits, float w, float h) {
+    string text = Math.Max(0, value).ToString();
+    if (digits.Any(t => t == null)) {   // no number pictures at all: plain text
+      int size = (int)(h * px);
+      hudText(text, (int)(position.X + right * px) - Raylib.MeasureText(text, size), (int)(position.Y + (barTop + y) * px), size);
+      return;
+    }
+    float x = right - text.Length * w;
+    foreach (char c in text) {
+      var digit = (Texture2D)digits[c - '0'];
+      Raylib.DrawTexturePro(digit, new Rectangle(0, 0, digit.Width, digit.Height), at(x, y, w, h), Vector2.Zero, 0, Color.White);
+      x += w;
+    }
   }
-  if (player.pickupTimer > 0) {
-    Raylib.DrawRectangle((int)position.X, (int)position.Y, w, h, new Color(255, 230, 0, 40));
+  if (player.CurrentAmmo >= 0) number(player.CurrentAmmo, 44, 3, big, 14, 16);
+  number(player.health, 90, 3, big, 14, 16);
+  if (big.Length > 10 && big[10] is Texture2D percent) {
+    Raylib.DrawTexturePro(percent, new Rectangle(0, 0, percent.Width, percent.Height), at(90, 3, 14, 16), Vector2.Zero, 0, Color.White);
   }
-  // Big message in the middle of the screen.
-  string message =
-    won ? "YOU WIN!" :
-    player.health <= 0 ? "YOU DIED" : null;
-  if (message != null) {
-    int bigFont = (int)(24 * px);
-    hudText(message, (int)(position.X + 160 * px) - Raylib.MeasureText(message, bigFont) / 2, (int)(position.Y + 70 * px), bigFont);
-    string hint = "click to start again from floor 1";
-    hudText(hint, (int)(position.X + 160 * px) - Raylib.MeasureText(hint, fontSize) / 2, (int)(position.Y + 100 * px), fontSize);
+  number(player.ammo[(int)Player.AmmoType.GlowSticks], 221, 3, big, 14, 16);
+  for (int i = 0; i < Player.Weapons.Length - 1; i++) {
+    number(i + 2, 111 + i % 3 * 12 + 4, 4 + i / 3 * 10, player.hasWeapon[i + 1] ? small : gray, 4, 6);
   }
+  Player.AmmoType[] rows = [Player.AmmoType.Candy, Player.AmmoType.Water, Player.AmmoType.Balloons, Player.AmmoType.Bubbles];
+  for (int row = 0; row < rows.Length; row++) {
+    number(player.ammo[(int)rows[row]], 288, 5 + row * 6, small, 4, 6);
+    number(Player.maxAmmo[(int)rows[row]], 314, 5 + row * 6, small, 4, 6);
+  }
+  // The face, centered in the black box (x 143-177).
+  drawFace(new Vector2(position.X + 160 * px, position.Y + (barTop + 16) * px), 9 * px);
 }
 // The HUD face: a placeholder smiley drawn with circles and lines, until the
 // real 2D portrait exists. It frowns as health drops, goes red when hurt, and

@@ -51,6 +51,13 @@ picture's size (`weaponScale` in `Program.cs`). A door's picture is stretched to
 texture of any size shows whole on a door of any width or height. Doorways one square wide use the office door
 (Doom's DOOR3 in the real world), and doorways two or three squares wide use a metal door (Doom's BIGDOOR2 in the
 real world, a crayon metal door drawn by `tools/draw_metal_door.py` in the cute world).
+The status bar along the bottom is `art/hud/statusbar.png` (cute) and `art/hud/statusbar_real.png`, laid
+out like Doom's: the 320 x 32 bar, a 1-pixel gap, then the 40 x 32 ARMS panel, which is drawn over
+the FRAG box as in Doom's single player. The 3D view above it is 320 x 168. The bar's numbers are
+Doom's own in the real world and crayon ones from `art/hud/numbers/` (drawn by
+`tools/draw_hud_numbers.py`) in the cute world. AMMO is the weapon in your hands, ARMOR counts glow
+sticks (there's no armor), and the ammo table's BULL, SHEL, RCKT and CELL rows hold candy, water,
+balloons and bubbles.
 
 ---
 

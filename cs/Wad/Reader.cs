@@ -232,6 +232,14 @@ class WadReader {
     using var lump = new Lump(file, entry);
     return lump.ReadBytes(lump.Length);
   }
+  // A picture lump outside the sprite and patch sections (the status bar's
+  // number pictures, STTNUM0 and friends), or null if there's none.
+  public Picture ReadPicture(ShortString name) {
+    if (!directoryLookup.ContainsKey((name, LumpType.None))) return fallback?.ReadPicture(name);
+    var (file, entry) = GetEntry(name);
+    using var lump = new Lump(file, entry);
+    return new Picture(lump);
+  }
   public bool IsValidMap(ShortString name) {
     return directoryLookup.ContainsKey((name, LumpType.None)) ||
       fallback != null && fallback.IsValidMap(name);

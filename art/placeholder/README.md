@@ -16,7 +16,8 @@ so it's ours to use, and none of it is meant to ship.
   4 and 5 shoot Doom's health bonus sprite.
 - `sprites/<thing>/` and `sprites/<thing>_real/` are the same pictures as PNGs.
   Weapon views are `sprites/<weapon>/idle_0.png` and `fire_0.png` at 320x180.
-- `hud/face/` and `hud/face_real/` are the HUD portrait (health0 = fine ... health4, hurt, dead).
+- `hud/face/` and `hud/face_real/` are the HUD portrait (health0 = fine ... health4, hurt, dead),
+  drawn in the status bar's black box.
 - `textures/` and `textures_real/` are walls (CWALL1, CWALL2, CDOOR1, CSWITCH) and flats
   (CFLOOR1, CCEIL1). `sounds/` has every sound as a WAV.
 
