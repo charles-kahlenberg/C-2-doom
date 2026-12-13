@@ -177,7 +177,7 @@ var pixels = new uint[renderers.width * renderers.height];
 // is some, the placeholder in art/placeholder/ is used. No fire picture = use
 // the idle one; no real picture = the cute one in both worlds. A weapon can
 // have several fire pictures, fire_0.png, fire_1.png, ..., played in order
-// over one swing or shot (the candy cane's hit).
+// over one swing or shot (the candy cane's hit, the slingshot's shot).
 string findArt(string rel) => FindOptional("art/" + rel) ?? FindOptional("art/placeholder/" + rel);
 Texture2D load(string path) => Raylib.LoadTexture(path);
 // C#: an array of tuples, one (idle, fire) pair per weapon, same order as

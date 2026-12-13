@@ -37,7 +37,8 @@ in `art/things/` under their Doom names (`SLPZA0.png` to `SLPZD0.png` are the sl
 are packed the same way. Real-world sprites that Doom doesn't have (the crossbow bolt,
 `BOLTA0.png`) go in `art/things_real/` and are packed into `art/real-art.wad`. Weapon views are
 `art/sprites/<weapon>/idle_0.png` plus `fire_0.png`, `fire_1.png` ... for a shot or swing, played
-in order (the candy cane hit has four). The real-world versions go in `<weapon>_real/`, so the
+in order (the candy cane hit has four, the slingshot shot has three: the pouch flung forward as the candy
+leaves, the bands snapping back through the fork, then the bands hanging slack). The real-world versions go in `<weapon>_real/`, so the
 candy cane becomes a machete and the slingshot a crossbow. Weapons are drawn at 60% of the
 picture's size (`weaponScale` in `Program.cs`). A door's picture is stretched to fill its doorway once, so a door
 texture of any size shows whole on a door of any width or height. Doorways one square wide use the office door
