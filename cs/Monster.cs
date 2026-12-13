@@ -156,11 +156,9 @@ class Monster {
     timer = 0;
   }
 
-  // Sounds get quieter with distance; past 1500 units they're silent.
-  void PlaySound(string name, Player player) {
-    double dx = player.x - X, dy = player.y - Y;
-    Sounds.Play(name, 1 - Math.Sqrt(dx * dx + dy * dy) / 1500);
-  }
+  // Sounds get quieter with distance and come from the monster's side
+  // (Sounds.PlayAt; until Dec 13 they faded out at 1500 units with no side).
+  void PlaySound(string name, Player player) => Sounds.PlayAt(name, X, Y);
 
   public void Update(Player player) {
     ref var body = ref Body;

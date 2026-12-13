@@ -434,6 +434,8 @@ while (!Raylib.WindowShouldClose()) {
   // (movement), then the renderers (resolution/thread changes).
   // The real world showing through the drawing, floors 2-6 (Slips.cs).
   Slips.Update(ourFloors ? mapName[3] - '0' : 0, scene);
+  // Sounds in the map fade with distance from where you stand (Sounds.PlayAt).
+  Sounds.Listen(player.x, player.y, player.losDx, player.losDy);
   palette = brighten && !Scene.cute ? overbrightPalette : normalPalette;
   if (newMapName.Length < mapName.Length) {
     scene.Update(input, player);

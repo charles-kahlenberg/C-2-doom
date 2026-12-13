@@ -204,7 +204,7 @@ class Projectile {
 
   void GoOff(Scene scene, Player player) {
     if (kind == Kind.Balloon) {
-      Sounds.Play(Scene.cute ? "DSBALPOP" : "DSBAREXP");
+      Sounds.PlayAt(Scene.cute ? "DSBALPOP" : "DSBAREXP", x, y);
       foreach (var monster in scene.monsters) {
         if (!monster.Solid) continue;
         double d = Distance(monster.X, monster.Y);
@@ -216,7 +216,7 @@ class Projectile {
         player.TakeDamage((int)(5 + 50 * (1 - dp / balloonRange)));
       }
     } else {
-      Sounds.Play(Scene.cute ? "DSGLOW" : "DSTELEPT");
+      Sounds.PlayAt(Scene.cute ? "DSGLOW" : "DSTELEPT", x, y);
       if (Distance(player.x, player.y) < glowRange && scene.CanSee(x, y, z + 8, player.x, player.y, player.height)) {
         player.flashTimer = 8;   // you see the flash too (a white screen for a moment)
       }

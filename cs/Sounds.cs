@@ -27,8 +27,39 @@ static class Sounds {
     Raylib.InitAudioDevice();
   }
 
+  // Where you're standing and facing (your line of sight, losDx/losDy), for
+  // sounds that come from a spot in the map. The game loop sets it every frame.
+  static double listenerX, listenerY, listenerDx = 1, listenerDy;
+  public static void Listen(double x, double y, double losDx, double losDy) {
+    (listenerX, listenerY, listenerDx, listenerDy) = (x, y, losDx, losDy);
+  }
+
+  // How far a sound in the map carries, in map units (a floor square is 64),
+  // the same as Doom's: full volume up to CloseRange, fading to silent at MaxRange.
+  public const double CloseRange = 160, MaxRange = 1200;
+  // How far a sound can lean into one ear: 0 = never, 0.5 = all the way.
+  const double PanAmount = 0.35;
+
+  // A sound from map position (x, y): quieter with distance, silent past
+  // MaxRange, and louder in the ear it's on (doors, lifts, monsters, balloons).
+  public static void PlayAt(string name, double x, double y, double volume = 1) {
+    var (fade, pan) = Hear(x, y);
+    Play(name, volume * fade, pan);
+  }
+  // How loud (0-1) and where (pan) a sound at (x, y) is from where you stand.
+  public static (double volume, double pan) Hear(double x, double y) {
+    double dx = x - listenerX, dy = y - listenerY;
+    double dist = Math.Sqrt(dx * dx + dy * dy);
+    if (dist >= MaxRange) return (0, 0.5);
+    double fade = dist <= CloseRange ? 1 : (MaxRange - dist) / (MaxRange - CloseRange);
+    // (-losDy, losDx) points to your left, so `side` is +1 straight left, -1 straight right.
+    double side = dist < 1 ? 0 : (-dx * listenerDy + dy * listenerDx) / dist;
+    return (fade, 0.5 + PanAmount * side);
+  }
+
   // volume: 1 = full, 0 or less = don't bother playing it.
-  public static void Play(string name, double volume = 1) {
+  // pan: 0.5 = both ears, 1 = all left, 0 = all right (raylib's numbers).
+  public static void Play(string name, double volume = 1, double pan = 0.5) {
     if (wad == null || volume <= 0) return;
     var key = (name, Scene.cute);
     if (!loaded.TryGetValue(key, out var sound)) {
@@ -37,6 +68,7 @@ static class Sounds {
     // C#: `is Sound s` = "if it isn't null, call it s".
     if (sound is not Sound s) return;
     Raylib.SetSoundVolume(s, (float)Math.Min(volume, 1));
+    Raylib.SetSoundPan(s, (float)pan);
     Raylib.PlaySound(s);
   }
 

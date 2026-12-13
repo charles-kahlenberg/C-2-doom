@@ -34,6 +34,33 @@ class Movers {
   public static bool IsDoor(short type) => closingDoors.Contains(type) || stayOpenDoors.Contains(type);
   public static bool IsUsable(short type) => IsDoor(type) || switchLifts.Contains(type);
 
+  // Door and lift sounds come from the middle of their sector (Sounds.PlayAt
+  // fades them out with distance), so a door across the map can't be heard.
+  // Each sector's middle is worked out the first time it's needed.
+  Dictionary<int, (double x, double y)> sectorMiddles = [];
+  void PlayAtSector(string sound, int sectorIdx) {
+    if (!sectorMiddles.TryGetValue(sectorIdx, out var middle)) {
+      // The middle of the box around every line that borders the sector.
+      double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+      foreach (var line in scene.linedefs) {
+        bool borders = line.frontSidedefIdx != -1 && scene.sidedefs[line.frontSidedefIdx].sectorIdx == sectorIdx
+          || line.backSidedefIdx != -1 && scene.sidedefs[line.backSidedefIdx].sectorIdx == sectorIdx;
+        if (!borders) continue;
+        foreach (var v in new[] { scene.vertexes[line.startVertexIdx], scene.vertexes[line.endVertexIdx] }) {
+          (minX, minY) = (Math.Min(minX, v.x), Math.Min(minY, v.y));
+          (maxX, maxY) = (Math.Max(maxX, v.x), Math.Max(maxY, v.y));
+        }
+      }
+      sectorMiddles[sectorIdx] = middle = ((minX + maxX) / 2, (minY + maxY) / 2);
+    }
+    Sounds.PlayAt(sound, middle.x, middle.y);
+  }
+  void PlayAtLine(string sound, int lineIdx) {
+    var line = scene.linedefs[lineIdx];
+    var (a, b) = (scene.vertexes[line.startVertexIdx], scene.vertexes[line.endVertexIdx]);
+    Sounds.PlayAt(sound, (a.x + b.x) / 2, (a.y + b.y) / 2);
+  }
+
   const int doorWait = 150;   // frames a door stays open (Doom: about 4 seconds)
   const int liftWait = 105;   // frames a lift waits at the bottom (3 seconds)
 
@@ -48,12 +75,12 @@ class Movers {
       if (line.backSidedefIdx == -1) return false;   // a door needs a sector behind the line
       int doorSector = scene.sidedefs[line.backSidedefIdx].sectorIdx;
       // Floor 1's opening: shut until the first guard is beaten (Scene.DoorLocked).
-      if (scene.DoorLocked(doorSector)) { Sounds.Play("DSNOWAY"); return false; }
+      if (scene.DoorLocked(doorSector)) { PlayAtSector("DSNOWAY", doorSector); return false; }
       return UseDoor(doorSector, line.lineType);
     }
     if (switchLifts.Contains(line.lineType)) {
       bool any = StartLifts(line.sectorTag, line.lineType);
-      if (any) Sounds.Play("DSSWTCHN");
+      if (any) PlayAtLine("DSSWTCHN", lineIdx);
       return any;
     }
     return false;
@@ -73,7 +100,7 @@ class Movers {
       if (door.dir == -1) door.dir = 1;
       else if (door.dir == 0) door.dir = -1;
       else return false;
-      Sounds.Play(door.dir == 1 ? "DSDOROPN" : "DSDORCLS");
+      PlayAtSector(door.dir == 1 ? "DSDOROPN" : "DSDORCLS", sectorIdx);
       return true;
     }
     double top = scene.LowestAdjacentCeiling(sectorIdx) - 4;
@@ -82,13 +109,13 @@ class Movers {
       sectorIdx = sectorIdx, dir = 1, low = sector.floorHeight, high = top,
       speed = IsFast(type) ? 8 : 2, stayOpen = stayOpenDoors.Contains(type),
     };
-    Sounds.Play("DSDOROPN");
+    PlayAtSector("DSDOROPN", sectorIdx);
     return true;
   }
 
   bool StartLifts(short tag, short type) {
     if (tag == 0) return false;
-    bool any = false;
+    int first = -1;
     for (int i = 0; i < scene.sectors.Length; i++) {
       ref var sector = ref scene.sectors[i];
       if (sector.tag != tag || active.ContainsKey(i)) continue;
@@ -98,10 +125,10 @@ class Movers {
         isLift = true, sectorIdx = i, dir = -1, low = low, high = sector.floorHeight,
         speed = IsFast(type) ? 8 : 4,
       };
-      any = true;
+      if (first == -1) first = i;
     }
-    if (any) Sounds.Play("DSPSTART");
-    return any;
+    if (first != -1) PlayAtSector("DSPSTART", first);
+    return first != -1;
   }
 
   // Somebody standing in the doorway: a closing door goes back up instead of
@@ -125,10 +152,10 @@ class Movers {
         if (--m.waitLeft > 0) continue;
         if (m.isLift) {
           m.dir = 1;
-          Sounds.Play("DSPSTART");
+          PlayAtSector("DSPSTART", m.sectorIdx);
         } else {
           m.dir = -1;
-          Sounds.Play("DSDORCLS");
+          PlayAtSector("DSDORCLS", m.sectorIdx);
         }
       }
       if (m.isLift) {
@@ -137,17 +164,17 @@ class Movers {
         if (m.dir == -1 && sector.floorHeight == m.low) {
           m.dir = 0;
           m.waitLeft = liftWait;
-          Sounds.Play("DSPSTOP");
+          PlayAtSector("DSPSTOP", m.sectorIdx);
         } else if (m.dir == 1 && sector.floorHeight == m.high) {
           active.Remove(m.sectorIdx);
-          Sounds.Play("DSPSTOP");
+          PlayAtSector("DSPSTOP", m.sectorIdx);
         }
         continue;
       }
       // Door: ceiling up to `high`, wait, back down to the floor.
       if (m.dir == -1 && Occupied(m.sectorIdx, player)) {
         m.dir = 1;
-        Sounds.Play("DSDOROPN");
+        PlayAtSector("DSDOROPN", m.sectorIdx);
       }
       sector.ceilingHeight = Math.Clamp(sector.ceilingHeight + m.dir * m.speed, m.low, m.high);
       if (m.dir == 1 && sector.ceilingHeight == m.high) {
