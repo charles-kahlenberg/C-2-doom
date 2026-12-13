@@ -6,4 +6,5 @@ bin
 *.sln
 !doom1.wad
 !cute.wad
+!floors.wad
 __pycache__/
