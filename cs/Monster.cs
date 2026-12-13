@@ -131,11 +131,14 @@ class Monster {
   public double Radius => kind.radius;
   // What candy and hugs have to touch: the picture you see, not just the body
   // used for bumping into walls. The bosses' pictures are much bigger than
-  // their bodies (64 wide and 80 tall against a 24 radius), so hits on their
-  // shoulders and heads used to fly straight through. Measured from the
-  // standing picture of whichever world is showing; never smaller than the body.
-  public double HitRadius => Math.Max(kind.radius, scene.Picture(walkAnim, 0).width * 0.42);
-  public double HitHeight => Math.Max(height, scene.Picture(walkAnim, 0).height);
+  // their bodies, so hits on their shoulders and heads used to fly straight
+  // through. Measured from the widest and tallest picture of their walk,
+  // attack and pain frames, from every angle, in whichever world is showing;
+  // never smaller than the body.
+  public double HitRadius => Math.Max(kind.radius, Math.Max(scene.DrawnSize(walkAnim).reach,
+    Math.Max(scene.DrawnSize(attackAnim).reach, scene.DrawnSize(painAnim).reach)));
+  public double HitHeight => Math.Max(height, Math.Max(scene.DrawnSize(walkAnim).height,
+    Math.Max(scene.DrawnSize(attackAnim).height, scene.DrawnSize(painAnim).height)));
   public double Floor => scene.sectors[Body.sectorIdx].floorHeight;
   public int SectorIdx => Body.sectorIdx;
   // A boss that's awake and fighting you (Slips.cs makes reality slip through).

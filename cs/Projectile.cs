@@ -84,10 +84,15 @@ class Projectile {
   // Candy hits the first live monster it touches; a fireball hits the player.
   // Touching = closer than the two radii added together, and between their
   // feet and the top of their head.
+  //
+  // For candy, "touching" counts the candy's own picture too, not just its
+  // 4-unit middle: if the candy you see overlaps the monster you see, it hits.
   bool HitsSomeone(Scene scene, Player player) {
     if (fromPlayer) {
+      var look = !Scene.cute && realSprite != null ? realSprite : sprite;
+      double size = Math.Max(radius, scene.DrawnSize(look).reach);
       foreach (var monster in scene.monsters) {
-        if (!monster.Solid || !Touches(monster.X, monster.Y, monster.HitRadius, monster.Floor, monster.HitHeight)) continue;
+        if (!monster.Solid || !Touches(monster.X, monster.Y, monster.HitRadius, monster.Floor, monster.HitHeight, size)) continue;
         monster.TakeDamage(damage, player);
         return true;
       }
@@ -98,10 +103,11 @@ class Projectile {
     }
     return false;
   }
-  bool Touches(double otherX, double otherY, double otherRadius, double bottom, double height) {
+  bool Touches(double otherX, double otherY, double otherRadius, double bottom, double height, double size = radius) {
     double dx = x - otherX, dy = y - otherY;
-    double reach = otherRadius + radius;
-    return dx * dx + dy * dy < reach * reach && z >= bottom && z <= bottom + height;
+    double reach = otherRadius + size;
+    double extra = size - radius;   // 0 for a fireball against you
+    return dx * dx + dy * dy < reach * reach && z >= bottom - extra && z <= bottom + height + extra;
   }
 
   // true if the candy is touching a wall it can't fly past.

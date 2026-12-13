@@ -386,6 +386,25 @@ class Scene {
   public bool HasSprite(string name) => real.wad.HasSprite(name);
   // Picture number `frame` (first angle) of an animation, in the world that's
   // showing, loaded the first time it's asked for.
+  // How far the drawn picture reaches from the thing's middle, and how tall it
+  // is, at its widest across every frame and angle of an animation, in the
+  // world that's showing. A picture is drawn leftOffset to the left of the
+  // middle and the rest to the right, so the reach is the larger side.
+  Dictionary<(ThingType.DataEntry, bool), (double reach, double height)> drawnSizes = [];
+  public (double reach, double height) DrawnSize(ThingType.DataEntry anim) {
+    if (drawnSizes.TryGetValue((anim, cute), out var size)) return size;
+    SpriteRadius(anim);
+    double reach = 0, height = 0;
+    foreach (var row in anim.sprites) {
+      foreach (var (name, _) in row) {
+        if (name.value == 0) continue;
+        var p = sprites[name];
+        reach = Math.Max(reach, Math.Max(p.leftOffset, p.width - p.leftOffset));
+        height = Math.Max(height, p.height);
+      }
+    }
+    return drawnSizes[(anim, cute)] = (reach, height);
+  }
   public Picture Picture(ThingType.DataEntry anim, int frame) {
     SpriteRadius(anim);
     var row = anim.sprites[frame];
