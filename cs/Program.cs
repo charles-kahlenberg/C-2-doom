@@ -197,11 +197,9 @@ var (position, scale) = getPositionAndScale();
 bool won = false;            // you exited the last floor
 bool showMap = false;        // Tab: overhead map instead of the 3D view
 string newMapName = "";      // map name being typed with number keys
-string displayText = "";     // debug text in the top-left corner
 // pipe1/pipe2 keep render threads in step during the Space slow-motion view.
 var pipe1 = new BlockingCollection<object>();
 var pipe2 = new BlockingCollection<object>();
-var stopwatch = new Stopwatch();   // measures how long rendering takes
 
 // Loads map `name` with a fresh Scene and Player. keepStats = carry health and
 // candy over (going to the next floor), or start fresh (a new run after dying).
@@ -400,11 +398,9 @@ while (!Raylib.WindowShouldClose()) {
     // same time. Parallel.For runs strips 1..threads-1 on other CPU cores
     // while this thread draws strip 0; task.Wait() waits for the rest to finish.
     // C#: `() => ...` is a lambda — a small unnamed function passed as a value.
-    stopwatch.Start();
     var task = Task.Run(() => Parallel.For(1, renderers.threads, renderViewport));
     renderViewport(0);
     task.Wait();   
-    stopwatch.Stop();
   }
   // Renders strip `i`, then turns its palette indexes (bytes 0–255) into real
   // colors in `pixels`. For speed it handles two pixels per step: it reads two
@@ -425,50 +421,6 @@ while (!Raylib.WindowShouldClose()) {
       }
     }
   }
-  // Debug text in the top-left, refreshed every 10th frame so it's readable.
-  // C#: `%` is remainder, so `frameCount % 10 == 0` is true every 10 frames.
-  // $"""...""" is an interpolated raw string: multi-line text where {expr}
-  // is replaced by the value; `:N` formats a number with 2 decimals.
-  if (scene.frameCount % 10 == 0) {
-    displayText = $"""
-      {(newMapName.Length == 0 ? mapName : newMapName)}
-
-      {renderers.width} x {renderers.height}
-
-      Time: {100.0 * stopwatch.ElapsedTicks / Stopwatch.Frequency:N}
-
-      Threads: {renderers.threads}
-
-      Fov: {player.fov:N}
-
-
-      Nodes
-      
-      {renderers.NodeCount}/{scene.nodes.Length + scene.subsectors.Length}
-
-      
-      Segments
-      
-      {renderers.SegmentCount}/{scene.segments.Length}
-      
-
-      Things
-      
-      {renderers.ThingCount}/{scene.things.Length}
-      
-      
-      Sector: {player.sectorIdx}
-
-      x: {player.x:N}
-      
-      y: {player.y:N}
-
-      angle: {player.angle:N}
-      
-      {(input.noblock ? "blocks off" : "")}
-      """.Replace("\r", "");
-    stopwatch.Reset();
-  }  
   // --- Show the finished frame --------------------------------------------------
   drawPixels();
 }
@@ -532,7 +484,6 @@ void drawPixels() {
   Raylib.ClearBackground(Color.DarkGray);
   Raylib.DrawTextureEx(canvas.Texture, position, 0, scale, Color.White);
   if (!showMap) drawWeaponAndHud();
-  Raylib.DrawText(displayText, 3, 3, 28, Color.White);
   Raylib.EndDrawing();
 }
 
@@ -641,11 +592,18 @@ void drawFace(Vector2 center, float r) {
   Raylib.DrawLineEx(mouthLeft, mouthMid, t, Color.Black);
   Raylib.DrawLineEx(mouthMid, mouthRight, t, Color.Black);
 }
-// White text with a black shadow one step down-right, so it's readable on bright walls.
+// Outlined text, readable on any background: black ink with a white edge in the
+// cute world (like the drawing), white with a black edge in the real one.
+// The edge is the same text drawn 8 more times, nudged `edge` pixels every way.
 void hudText(string text, int x, int y, int fontSize) {
-  int shadow = Math.Max(1, fontSize / 10);
-  Raylib.DrawText(text, x + shadow, y + shadow, fontSize, Color.Black);
-  Raylib.DrawText(text, x, y, fontSize, Color.White);
+  var (ink, outline) = Scene.cute ? (Color.Black, Color.White) : (Color.White, Color.Black);
+  int edge = Math.Max(1, fontSize / 10);
+  for (int dx = -1; dx <= 1; dx++) {
+    for (int dy = -1; dy <= 1; dy++) {
+      Raylib.DrawText(text, x + dx * edge, y + dy * edge, fontSize, outline);
+    }
+  }
+  Raylib.DrawText(text, x, y, fontSize, ink);
 }
 // What the player is pressing this frame. The game loop fills it in from the
 // keyboard; Player, Scene and Renderers read it. Keeping input in one object

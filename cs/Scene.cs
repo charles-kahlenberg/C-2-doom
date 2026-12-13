@@ -34,7 +34,8 @@ class Scene {
   // scene.wallTexs etc. and never knows there are two.
   // C#: `=>` here makes a read-only "property": it looks like a field, but runs
   // that expression every time it's read.
-  public static bool cute;   // V flips it for now; later the slip system will
+  public static bool cute = true;   // you start in the drawing; V flips it for now,
+  // and later the slip system will flash the real one in for a few frames.
   public ArtSet real, cuteArt;
   ArtSet art => cute ? cuteArt : real;
   public Dictionary<ShortString, Picture> floaters => art.floaters;

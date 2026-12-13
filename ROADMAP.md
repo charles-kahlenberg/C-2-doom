@@ -102,7 +102,7 @@ game yet:
   floor 1. Pickups (health items, any ammo = candy). Level exits (switches and exit lines) →
   next map, and "you win" after the last one. XP saved to `save.txt`; each 100 XP = +10 max
   health and +5 starting candy. HUD: health, candy, XP, a placeholder face, red/yellow
-  flashes. Sound effects read from the WAD (`Sounds.cs`). Real ↔ cute flip on V (`Scene.cute`):
+  flashes. Sound effects read from the WAD (`Sounds.cs`). Real ↔ cute flip on V (`Scene.cute`), starting cute:
   doom1.wad is the real world; in the cute world every wall, floor, sky, sprite and sound comes
   from `cute.wad` instead (same lump names, layered on top), rooms ignore lighting so the paper
   stays white, weapon frames come from `art/sprites/<thing>/` (real ones from `<thing>_real/`),
