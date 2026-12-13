@@ -123,7 +123,7 @@ game yet:
   (splash damage), C glow stick (stuns monsters that see it, flashes you if you look at it).
   Slips (`Slips.cs`): none on floor 1. After each slip there's a quiet gap, then the chance grows
   every second until a slip is certain (about 50 s apart on floor 2 down to 20 s on floor 5, 8 s while
-  its boss fights you), each long enough to see, and on floor 6 the drawing is gone for good once the dean wakes up.
+  its boss fights you); slips flash for a third of a second on floors 2-3 and last 5-10 s from floor 4 on, each long enough to see, and on floor 6 the drawing is gone for good once the dean wakes up.
   Bosses: floor 3 and floor 5 mini-bosses, the final boss on floor 6 (throws volleys of
   fireballs, gets faster at half health, beating it wins). The six floors, `floors.wad`.
 - **Missing:** our own art and sounds (everything above uses doom1.wad stand-ins and the

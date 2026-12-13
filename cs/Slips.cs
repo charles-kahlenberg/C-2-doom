@@ -13,10 +13,10 @@
 // floor 3, 8 s on floor 4, 5 s on floor 5 (3 s in the boss fight), twice a
 // second on floor 6.
 //
-// A slip lasts about a third of a second (8-12 frames), the boss fight's a
-// little over half a second (18-26). Until Dec 13 slips started on floor 4,
-// were rarer (25 s on floor 4, 10 s on floor 5) and lasted 2 or 3 frames
-// (10-14 in the boss fight).
+// A slip lasts about a third of a second on floors 2 and 3, and 5 to 10
+// seconds from floor 4 on (Dec 13), boss fights included (Length below). The
+// quiet gap only starts counting once a slip is over. Before Dec 13 slips
+// lasted 8-12 frames everywhere (18-26 in the floor 5 boss fight).
 //
 // V still switches worlds by hand (chosenCute). Slips only ever show the real
 // world for a moment; when you picked the real world, they do nothing.
@@ -34,6 +34,16 @@ static class Slips {
     (2, 6, 2),      // floor 6, before the dean wakes up
   ];
   static readonly (double minGap, double maxGap, double curve) Floor5Boss = (4, 10, 2);
+  // How long a slip lasts, in seconds (random in the range). Index = floor.
+  // Floors 2 and 3 are quick flashes; from floor 4 on, reality stays for a while.
+  static readonly (double min, double max)[] Length = [
+    (0, 0), (0, 0),
+    (0.23, 0.34),   // floor 2: 8-12 frames
+    (0.23, 0.34),   // floor 3
+    (5, 10),        // floor 4
+    (5, 10),        // floor 5, its boss fight too
+    (5, 10),        // floor 6
+  ];
 
   public static bool chosenCute = true;   // the world picked with V
   static int slipFrames;                  // > 0 while a slip is showing
@@ -66,8 +76,9 @@ static class Slips {
         slip = Random.Shared.NextDouble() < perFrame;
       }
       if (slip) {
-        slipFrames = bossSlips ? Random.Shared.Next(18, 27) : Random.Shared.Next(8, 13);
-        quietFrames = 0;
+        var (shortest, longest) = Length[Math.Clamp(floor, 0, Length.Length - 1)];
+        slipFrames = Random.Shared.Next((int)(shortest * 35), (int)(longest * 35) + 1);
+        quietFrames = 0;   // the quiet gap counts from when this slip ends
       }
     }
     Scene.cute = chosenCute && !reality && slipFrames == 0;
