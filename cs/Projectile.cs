@@ -2,6 +2,8 @@
 // Projectile.cs — a candy fired from the slingshot, or a monster's fireball.
 // It flies in a straight line (climbing or dropping at a fixed slope) until it
 // hits a wall, floor, ceiling or someone, or runs out of time.
+// Throwables (a water balloon or a glow stick, see Throw at the bottom) fly
+// in an arc instead, land, and go off a moment later.
 //
 // Who does what:
 //   Player.Update / Monster  → create one and add it to scene.projectiles
@@ -54,6 +56,7 @@ class Projectile {
   // (The player gets away with one big move because its radius, 16, is bigger
   // than its speed, 15. See PushOutOfWalls.)
   public bool Update(Scene scene, Player player) {
+    if (kind != Kind.Shot) return UpdateThrown(scene, player);
     life--;
     if (life <= 0) return false;
     // e.g. speed 10 → 3 hops of 3.33. C#: (int) drops the decimals.
@@ -120,5 +123,101 @@ class Projectile {
       if (distX * distX + distY * distY < radius * radius) return true;
     }
     return false;
+  }
+
+  // --- Throwables ---------------------------------------------------------
+  // Balloon   = a water balloon (real: a grenade). Lands, sits for about 3
+  //             seconds, then pops and hurts everyone close by who it can see,
+  //             you included (half as much), so throw it far.
+  // GlowStick = a glow stick (real: a flashbang). Lands, and a second later
+  //             flashes: every monster who can see it is stunned for 4 seconds
+  //             (bosses for 2).
+  public enum Kind { Shot, Balloon, GlowStick }
+  public Kind kind = Kind.Shot;
+  double vx, vy, vz;     // velocity in map units per frame (thrown things only)
+  bool landed;
+  int fuse;              // frames until it goes off
+
+  const double balloonRange = 160, glowRange = 320;
+
+  // Makes a throwable leaving the player's hands. (dirX, dirY) is where they
+  // face; vertAngle (-1..1, looking down..up) throws it higher or lower.
+  // C#: a `static` method belongs to the class, not to one projectile, so it
+  // can build and return a new one: Projectile.Throw(...).
+  public static Projectile Throw(Scene scene, double x, double y, double z,
+                                 double dirX, double dirY, double vertAngle, Kind kind) {
+    var sprite = kind == Kind.Balloon
+      ? (scene.HasSprite("ROCKA0") ? scene.Anim("ROCK", "A") : scene.Anim("BON1", "ABCD"))
+      : (scene.HasSprite("PVISA0") ? scene.Anim("PVIS", "AB") : scene.Anim("BON1", "ABCD"));
+    return new Projectile(x, y, z, dirX, dirY, 0, 12, 0, true, sprite) {
+      kind = kind,
+      vx = dirX * 12,
+      vy = dirY * 12,
+      vz = 5 + 7 * vertAngle,
+      fuse = kind == Kind.Balloon ? 105 : 35,
+    };
+  }
+
+  bool UpdateThrown(Scene scene, Player player) {
+    var sector = scene.sectors[scene.FindSectorIdx(x, y)];
+    if (!landed) {
+      // Fly: move in small hops like a shot; a wall stops it dead and it drops.
+      double speedNow = Math.Sqrt(vx * vx + vy * vy);
+      int hops = Math.Max(1, (int)Math.Ceiling(speedNow / step));
+      for (int i = 0; i < hops && (vx != 0 || vy != 0); i++) {
+        x += vx / hops;
+        y += vy / hops;
+        if (HitsWall(scene)) {
+          x -= vx / hops;
+          y -= vy / hops;
+          vx = vy = 0;
+        }
+      }
+      sector = scene.sectors[scene.FindSectorIdx(x, y)];
+      z += vz;
+      vz -= 1;   // gravity: Doom pulls things down 1 unit per frame, every frame
+      if (z > sector.ceilingHeight - 4) {
+        z = sector.ceilingHeight - 4;
+        vz = 0;
+      }
+      if (z <= sector.floorHeight + 4) landed = true;
+    } else {
+      fuse--;
+    }
+    if (landed) z = sector.floorHeight + 4;   // stays on the floor, even on a lift
+    if (fuse > 0) return true;
+    GoOff(scene, player);
+    return false;
+  }
+
+  void GoOff(Scene scene, Player player) {
+    if (kind == Kind.Balloon) {
+      Sounds.Play(Scene.cute ? "DSBALPOP" : "DSBAREXP");
+      foreach (var monster in scene.monsters) {
+        if (!monster.Solid) continue;
+        double d = Distance(monster.X, monster.Y);
+        if (d > balloonRange || !scene.CanSee(x, y, z + 8, monster.X, monster.Y, monster.Floor + 32)) continue;
+        monster.TakeDamage((int)(10 + 100 * (1 - d / balloonRange)), player);
+      }
+      double dp = Distance(player.x, player.y);
+      if (player.health > 0 && dp < balloonRange && scene.CanSee(x, y, z + 8, player.x, player.y, player.height)) {
+        player.TakeDamage((int)(5 + 50 * (1 - dp / balloonRange)));
+      }
+    } else {
+      Sounds.Play(Scene.cute ? "DSGLOW" : "DSTELEPT");
+      if (Distance(player.x, player.y) < glowRange && scene.CanSee(x, y, z + 8, player.x, player.y, player.height)) {
+        player.flashTimer = 8;   // you see the flash too (a white screen for a moment)
+      }
+      foreach (var monster in scene.monsters) {
+        if (!monster.Solid || Distance(monster.X, monster.Y) > glowRange) continue;
+        if (!scene.CanSee(x, y, z + 8, monster.X, monster.Y, monster.Floor + 40)) continue;
+        monster.Stun(140, player);
+      }
+    }
+  }
+
+  double Distance(double otherX, double otherY) {
+    double dx = otherX - x, dy = otherY - y;
+    return Math.Sqrt(dx * dx + dy * dy);
   }
 }

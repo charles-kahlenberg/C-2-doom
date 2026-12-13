@@ -19,7 +19,6 @@ global using System;
 global using System.Collections.Generic;
 global using System.Linq;
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.IO;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -66,9 +65,10 @@ var wad = new WadReader(OpenWad(doomVersion switch {
   2 => "doom2.wad",
   _ => "doom1.wad",
 }));
-// Any further arguments are PWADs ("patch WADs": custom maps/art, like our
-// floors will be). Each one is layered on top; if it doesn't have something,
-// the reader falls back to the WAD underneath.
+// Any further arguments are PWADs ("patch WADs": custom maps or art) or a map
+// to start on: `dotnet run -- 0 E1M3` starts on floor 3, `dotnet run -- 0 my.wad`
+// layers my.wad on top. A PWAD only needs what it changes; anything it doesn't
+// have comes from the WAD underneath.
 // C#: args.Skip(1) = every argument except the first.
 // Optional placeholder guards, scientists, weapons and sounds, made by
 // tools/placeholders/make_assets.py (see art/placeholder/README.md). Two files
@@ -80,8 +80,18 @@ string FindOptional(string name) {
 WadReader layerOptional(string name, WadReader under) =>
   FindOptional(name) == null ? under : new WadReader(OpenWad(name), under);
 wad = layerOptional("art/placeholder/c2-real.wad", wad);
+// Our six floors (E1M1-E1M6), made by tools/make_floors.py. They replace the
+// shareware maps of the same names. Only on top of doom1.wad: the other WADs
+// keep their own maps.
+bool ourFloors = doomVersion == 0 && FindOptional("floors.wad") != null;
+if (ourFloors) wad = layerOptional("floors.wad", wad);
+string startMap = null;
 foreach (string arg in args.Skip(1)) {
-  wad = new WadReader(OpenWad(arg), wad);
+  if (arg.EndsWith(".wad", StringComparison.OrdinalIgnoreCase)) {
+    wad = new WadReader(OpenWad(arg), wad);
+  } else {
+    startMap = arg.ToUpperInvariant();
+  }
 }
 // Everything above is the REAL world. The CUTE world (the kid's drawing the
 // player's brain shows them, see ROADMAP "Two art styles") comes from
@@ -97,7 +107,7 @@ var cuteWad = layerOptional("art/placeholder/c2-cute.wad", new WadReader(OpenWad
 // Doom 1 maps are named E<episode>M<map> (E1M1); Doom 2 maps are MAP01, MAP02...
 // firstMap is floor 1: where every run starts, and where you go back to when you die.
 string firstMap = doomVersion == 2 ? "MAP01" : "E1M1";
-string mapName = firstMap;
+string mapName = startMap != null && wad.IsValidMap(startMap) ? startMap : firstMap;
 string skyTexture = "SKY1";
 // Scene = everything about the current map: walls, rooms, monsters. See Scene.cs.
 var scene = new Scene(wad, cuteWad, mapName, skyTexture);
@@ -227,12 +237,12 @@ void loadMap(string name, bool keepStats) {
 // The map after this one: MAP07 → MAP08, E1M3 → E1M4. In Doom 1 the
 // episode ends after map 8 (null = no next map, you win), and the secret
 // map 9 leads back to map 4.
-// ponytail: follows Doom's numbering; once our 6 floors are a PWAD, end after floor 6 here.
+// With our floors.wad loaded there are only six floors: beating floor 6 wins.
 string nextMapName() {
   if (doomVersion == 2) return $"MAP{int.Parse(mapName[3..]) + 1:00}";
   // C#: mapName[3] is a char like '3'; subtracting '0' turns it into the number 3.
   int map = mapName[3] - '0';
-  if (map == 8) return null;
+  if (map == 8 || ourFloors && map >= 6) return null;
   return $"E{mapName[1]}M{(map == 9 ? 4 : map + 1)}";
 }
 
@@ -251,13 +261,15 @@ while (!Raylib.WindowShouldClose()) {
     palette = palette == normalPalette ? overbrightPalette : normalPalette;
   }
   if (Raylib.IsKeyPressed(KeyboardKey.V)) {
-    Scene.cute = !Scene.cute;   // swap every texture, sprite and sound: real ↔ cute
+    // Swap every texture, sprite and sound: real ↔ cute. On floors 4-6 the
+    // real world still slips through now and then (see Slips.cs).
+    Slips.chosenCute = !Slips.chosenCute;
   }
   if (Raylib.IsKeyPressed(KeyboardKey.Tab)) {
     showMap = !showMap;
   }
-  if (Raylib.IsKeyPressed(KeyboardKey.E)) {
-    input.doorsOpen = !input.doorsOpen;     // open every door / lower every lift
+  if (Raylib.IsKeyPressed(KeyboardKey.P)) {
+    input.doorsOpen = !input.doorsOpen;     // debug: open every door / lower every lift
   }
   if (Raylib.IsKeyPressed(KeyboardKey.L)) {
     input.fullbright = !input.fullbright;   // ignore room lighting
@@ -293,10 +305,13 @@ while (!Raylib.WindowShouldClose()) {
   // Fire: left mouse button or left Ctrl (Doom's fire key). IsMouseButtonDown,
   // not Pressed, so holding it keeps firing; Player's fireCooldown sets the pace.
   input.fire = Raylib.IsMouseButtonDown(MouseButton.Left) || Raylib.IsKeyDown(KeyboardKey.LeftControl);
-  // Hug (melee): right mouse button or Q. Use (exit switches): E, the same
-  // key that opens the doors for now.
+  // Hug (melee): right mouse button or Q. Use (doors, lifts, exit switches): E.
   input.hug = Raylib.IsMouseButtonDown(MouseButton.Right) || Raylib.IsKeyDown(KeyboardKey.Q);
   input.use = Raylib.IsKeyPressed(KeyboardKey.E);
+  // Throwables: G = water balloon (splash damage), C = glow stick (stuns
+  // anything that sees it, and flashes you if you look at it).
+  input.throwBalloon = Raylib.IsKeyPressed(KeyboardKey.G);
+  input.throwGlow = Raylib.IsKeyPressed(KeyboardKey.C);
   // Space: slow-motion mode that shows the frame being drawn column by column.
   // It hands the renderer a "callback" (drawSceneCallback, below) to call
   // after every column, so the screen updates mid-frame.
@@ -350,6 +365,8 @@ while (!Raylib.WindowShouldClose()) {
   //   3. valid new map name                  → load that map, new player
   // A normal frame updates the map (doors, flickering lights), then the player
   // (movement), then the renderers (resolution/thread changes).
+  // The real world showing through the drawing, floors 4-6 (Slips.cs).
+  Slips.Update(ourFloors ? mapName[3] - '0' : 0, scene);
   if (newMapName.Length < mapName.Length) {
     scene.Update(input, player);
     player.Update(input);
@@ -475,7 +492,7 @@ void drawSceneCallback(
 };
 
 // Puts `pixels` on screen: upload it to the canvas texture, draw the canvas
-// scaled up to fill the window, then the weapon + HUD, then the debug text on top.
+// scaled up to fill the window, then the weapon + HUD on top.
 // Everything Raylib draws must be between BeginDrawing() and EndDrawing(),
 // and later draws land on top of earlier ones (like painting in layers).
 void drawPixels() {
@@ -527,12 +544,19 @@ void drawWeaponAndHud() {
   string xpText = $"XP {Progress.xp}  LV {Progress.Level}";
   hudText(xpText, (int)(position.X + 314 * px) - Raylib.MeasureText(xpText, fontSize), (int)(position.Y + 174 * px), fontSize);
   drawFace(position + new Vector2(92 * px, 186 * px), 9 * px);
+  // Throwables, above health: water balloons and glow sticks.
+  string throwText = $"BALLOONS {player.ammo[(int)Player.AmmoType.Balloons]}  GLOW {player.ammo[(int)Player.AmmoType.GlowSticks]}";
+  hudText(throwText, (int)(position.X + 6 * px), (int)(position.Y + 174 * px), fontSize);
 
   // Screen flashes: red when hurt (stronger for bigger hits), yellow on a pickup.
   // C#: `new Color(r, g, b, alpha)`; alpha 0 = invisible, 255 = solid.
   int w = (int)(320 * px), h = (int)(200 * px);
   if (player.hurtTimer > 0) {
     Raylib.DrawRectangle((int)position.X, (int)position.Y, w, h, new Color(255, 0, 0, Math.Min(160, player.hurtTimer * 8)));
+  }
+  // A glow stick you looked at: a white flash that fades fast.
+  if (player.flashTimer > 0) {
+    Raylib.DrawRectangle((int)position.X, (int)position.Y, w, h, new Color(255, 255, 255, Math.Min(230, player.flashTimer * 30)));
   }
   if (player.pickupTimer > 0) {
     Raylib.DrawRectangle((int)position.X, (int)position.Y, w, h, new Color(255, 230, 0, 40));
@@ -615,7 +639,7 @@ class InputState {
   public bool forward, back, left, right, up, down,
     zoomIn, zoomOut, strafe, creep, doorsOpen, fullbright, noblock, 
     incResolution, decResolution, incThreads, decThreads, strafeLeft, strafeRight, fire,
-    hug, use;
+    hug, use, throwBalloon, throwGlow;
 
   // Mouse movement this frame, in pixels (right = +X, down = +Y).
   // C#: `float` is a smaller, less precise `double`; Raylib uses floats.

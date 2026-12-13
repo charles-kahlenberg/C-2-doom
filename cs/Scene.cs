@@ -34,8 +34,8 @@ class Scene {
   // scene.wallTexs etc. and never knows there are two.
   // C#: `=>` here makes a read-only "property": it looks like a field, but runs
   // that expression every time it's read.
-  public static bool cute = true;   // you start in the drawing; V flips it for now,
-  // and later the slip system will flash the real one in for a few frames.
+  public static bool cute = true;   // you start in the drawing; Slips.cs sets it
+  // every frame (V picks the world, slips flash the real one in for a few frames).
   public ArtSet real, cuteArt;
   ArtSet art => cute ? cuteArt : real;
   public Dictionary<ShortString, Picture> floaters => art.floaters;
@@ -184,6 +184,7 @@ class Scene {
     // Spare thing slots at the end of the array for projectiles, so the
     // renderer can draw them like any other sprite (see LinkThings).
     mapThingCount = things.Length;
+    movers = new Movers(this);
     Array.Resize(ref things, mapThingCount + projectileSlots);
     LinkThings();
     // Load every wall texture this map uses (plus every frame of animated ones).
@@ -382,6 +383,50 @@ class Scene {
   // point 2 (z = height). Solid walls always block. An opening blocks if the
   // line passes it below the higher floor or above the lower ceiling.
   // Monsters use it to spot you and to aim.
+  // Doors and lifts that move when used or walked over (see Movers.cs).
+  public Movers movers;
+  // Counts up once the final boss is dead; a couple of seconds later you win.
+  public int bossDefeatedTimer;
+
+  // Does this line stop something standing on a floor at height `myFloor`?
+  // Solid walls always do. A two-sided line does if the step up is over 24
+  // units or the opening is shorter than 56 (a person won't fit), which is
+  // also how a closed door (floor == ceiling) blocks you.
+  public bool LineBlocks(in Linedef line, double myFloor) {
+    if (line.backSidedefIdx == -1) return true;
+    var front = sectors[sidedefs[line.frontSidedefIdx].sectorIdx];
+    var back  = sectors[sidedefs[line.backSidedefIdx].sectorIdx];
+    double openBottom = Math.Max(front.floorHeight, back.floorHeight);
+    double openTop    = Math.Min(front.ceilingHeight, back.ceilingHeight);
+    return openBottom - myFloor > 24 || openTop - openBottom < 56;
+  }
+  // Would walking in a straight line from (x1, y1) to (x2, y2) hit a wall?
+  // Monsters use this to look for a way around (see Monster.Steer).
+  public bool PathBlocked(double x1, double y1, double x2, double y2, double myFloor) {
+    foreach (var line in linedefs) {
+      if (LineBlocks(line, myFloor) && Crosses(line, x1, y1, x2, y2, out _)) return true;
+    }
+    return false;
+  }
+  // The lowest ceiling / floor among the rooms next to a sector: how far a
+  // door opens (Doom stops it 4 below) and how far a lift goes down.
+  public double LowestAdjacentCeiling(int sectorIdx) {
+    ref var sector = ref sectors[sectorIdx];
+    double lowest = double.MaxValue;
+    for (int j = sector.adjSectorFrom; j < sector.adjSectorUpto; j++) {
+      lowest = Math.Min(lowest, sectors[adjSectors[j].sectorIdx2].ceilingHeight);
+    }
+    return lowest == double.MaxValue ? sector.ceilingHeight : lowest;
+  }
+  public double LowestAdjacentFloor(int sectorIdx) {
+    ref var sector = ref sectors[sectorIdx];
+    double lowest = sector.floorHeight;
+    for (int j = sector.adjSectorFrom; j < sector.adjSectorUpto; j++) {
+      lowest = Math.Min(lowest, sectors[adjSectors[j].sectorIdx2].floorHeight);
+    }
+    return lowest;
+  }
+
   public bool CanSee(double x1, double y1, double z1, double x2, double y2, double z2) {
     foreach (var line in linedefs) {
       if (!Crosses(line, x1, y1, x2, y2, out double t)) continue;
@@ -430,6 +475,10 @@ class Scene {
     // `this` = this Scene.
     foreach (var monster in monsters) monster.Update(player);
     projectiles.RemoveAll(p => !p.Update(this, player));
+    movers.Update(player);
+    // The final boss went down: give the death a couple of seconds, then win
+    // (Program.cs sees player.exited on the last floor and shows YOU WIN).
+    if (bossDefeatedTimer > 0 && ++bossDefeatedTimer > 70) player.exited = true;
     if (doorSectors != null && !input.doorsOpen) {
       foreach (var (liftIdx, initialHeight) in doorSectors) {
         ref var sector = ref sectors[liftIdx];

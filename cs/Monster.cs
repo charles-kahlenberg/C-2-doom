@@ -8,6 +8,7 @@
 //   Idle ──sees you──▶ Chase ──in range──▶ Attack ──done──▶ Chase
 //     │                  ▲  │
 //     └───gets hit───────┘  └──gets hit──▶ Pain ──6 frames──▶ Chase
+//                               (a glow stick: Pain for 4 seconds, "stunned")
 //   any state ──health hits 0──▶ Dead (plays the death animation, then lies there)
 //
 // This is called a "state machine": `state` says which box we're in, `timer`
@@ -33,11 +34,19 @@ class Monster {
   //   painChance     — out of 256: how likely a hit makes it flinch
   //   damage         — the most one hit does (the least is damage / 8)
   //   shots          — bullets per hitscan attack
+  //   volley         — fireballs per attack, fanned out (bosses throw several)
+  //   boss           — a boss: bigger fireballs, stunned for half as long, and
+  //                    its fight makes reality slip through (Slips.cs)
+  //   final          — the last boss: beating it wins the game
+  //   fallbackSprite — used when `sprite` isn't in any loaded WAD (the dean's
+  //                    DEAN pictures only exist once the placeholder WADs are made)
+  // C#: the fields with `= value` are optional when creating a Kind.
   public record Kind(
     string sprite, string attackFrames, string painFrame, string deathFrames,
     int health, double speed, double radius, int painChance,
     Attack attack, int damage, int shots,
-    string seeSound, string attackSound, string painSound, string deathSound
+    string seeSound, string attackSound, string painSound, string deathSound,
+    int volley = 1, bool boss = false, bool final = false, string fallbackSprite = null
   );
   // Doom thing type number → kind. The numbers are what map editors place.
   // Health, speed and damage roughly follow Doom's own monsters.
@@ -47,7 +56,12 @@ class Monster {
     [3001] = new("TROO", "EFG", "H", "IJKLM",   60,   2.7, 20, 200, Attack.Fireball, 24, 0, "DSBGSIT1", "DSFIRSHT", "DSPOPAIN", "DSBGDTH1"),
     [3002] = new("SARG", "EFG", "H", "IJKLMN", 150,   5,   30, 180, Attack.Melee,    40, 0, "DSSGTSIT", "DSSGTATK", "DSDMPAIN", "DSSGTDTH"),
     [58]   = new("SARG", "EFG", "H", "IJKLMN", 150,   5,   30, 180, Attack.Melee,    40, 0, "DSSGTSIT", "DSSGTATK", "DSDMPAIN", "DSSGTDTH"),
-    [3003] = new("BOSS", "EFG", "H", "IJKLMNO", 1000, 2,   24,  50, Attack.Fireball, 64, 0, "DSBRSSIT", "DSFIRSHT", "DSDMPAIN", "DSBRSDTH"),
+    // Bosses. 3003 = floor 3's creature (Doom's baron), 69 = floor 5's (Doom's
+    // hell knight number, same pictures, angrier), 16 = the dean (Doom's
+    // cyberdemon number), who wins you the game.
+    [3003] = new("BOSS", "EFG", "H", "IJKLMNO",  600, 2.5, 24,  50, Attack.Fireball, 48, 0, "DSBRSSIT", "DSFIRSHT", "DSDMPAIN", "DSBRSDTH", boss: true),
+    [69]   = new("BOSS", "EFG", "H", "IJKLMNO",  900, 3.5, 24,  40, Attack.Fireball, 48, 0, "DSBRSSIT", "DSFIRSHT", "DSDMPAIN", "DSBRSDTH", volley: 3, boss: true),
+    [16]   = new("DEAN", "EFG", "H", "IJKLMNO", 2000, 3,   30,  20, Attack.Fireball, 56, 0, "DSBRSSIT", "DSFIRSHT", "DSDMPAIN", "DSBRSDTH", volley: 5, boss: true, final: true, fallbackSprite: "BOSS"),
   };
 
   // C#: an enum is a list of named values. `State.Idle` reads better than "0".
@@ -60,6 +74,15 @@ class Monster {
   Kind kind;
   int thingIdx;   // which entry in scene.things is this monster's body
   ThingType.DataEntry walkAnim, attackAnim, painAnim, deathAnim;
+  int stunTimer;   // frames of Pain left from a glow stick (0 = a normal flinch)
+  // Where it last saw you: it goes there when it loses sight of you,
+  // instead of walking into the wall between you.
+  double lastSeenX, lastSeenY;
+  // Steering around walls (see Steer): how far it has turned away from the
+  // way it wants to go, in degrees, and for how many more frames.
+  double steerAngle;
+  int steerTimer;
+  bool sawPlayer;  // could see you the last time it looked (every 4 frames)
 
   // How tall monsters are, for projectile hits. ponytail: one height for all; Doom's barons are 64.
   public const double height = 56;
@@ -72,11 +95,18 @@ class Monster {
     this.kind = kind;
     health = kind.health;
     bool see = scene.things[thingIdx].type == 58;   // the Spectre: a see-through demon
-    walkAnim = scene.Anim(kind.sprite, "ABCD", see);
-    attackAnim = scene.Anim(kind.sprite, kind.attackFrames, see);
-    painAnim = scene.Anim(kind.sprite, kind.painFrame, see);
-    deathAnim = scene.Anim(kind.sprite, kind.deathFrames, see);
+    // A sprite counts as present if its first picture exists, one-angle (A0)
+    // or eight-angle (A1, or A1 shared as A2A8...).
+    string sprite = kind.sprite;
+    bool present = scene.HasSprite(sprite + "A0") || scene.HasSprite(sprite + "A1");
+    if (!present && kind.fallbackSprite != null) sprite = kind.fallbackSprite;
+    walkAnim = scene.Anim(sprite, "ABCD", see);
+    attackAnim = scene.Anim(sprite, kind.attackFrames, see);
+    painAnim = scene.Anim(sprite, kind.painFrame, see);
+    deathAnim = scene.Anim(sprite, kind.deathFrames, see);
     scene.things[thingIdx].anim = walkAnim;
+    lastSeenX = scene.things[thingIdx].x;
+    lastSeenY = scene.things[thingIdx].y;
   }
 
   // C#: `ref Thing Body => ref ...` returns the array element itself, not a
@@ -87,6 +117,10 @@ class Monster {
   public double Y => Body.y;
   public double Radius => kind.radius;
   public double Floor => scene.sectors[Body.sectorIdx].floorHeight;
+  public int SectorIdx => Body.sectorIdx;
+  // A boss that's awake and fighting you (Slips.cs makes reality slip through).
+  public bool BossFighting => kind.boss && state is State.Chase or State.Attack or State.Pain;
+  public bool IsFinalBoss => kind.final;
   // Dead monsters are corpses: you walk over them and candy flies through.
   public bool Solid => state != State.Dead;
 
@@ -120,21 +154,30 @@ class Monster {
         if (playerAlive && timer % 4 == 0 && dist < 2048 &&
             scene.CanSee(body.x, body.y, eyes, player.x, player.y, player.height)) {
           PlaySound(kind.seeSound, player);
-          SetState(State.Chase);
+          WakeUp(player);
         }
         break;
 
       case State.Chase:
         if (!playerAlive) { SetState(State.Idle); break; }
-        FacePlayer(dx, dy);
         body.anim = walkAnim;
         body.animFrame = timer / 4 % 4;
-        // Walk straight at the player, stopping when we bump into them.
-        // ponytail: no path finding, so monsters slide along walls and can get
-        // stuck behind pillars. Add Doom-style random turns if that matters.
-        if (dist > kind.radius + Player.radius) {
-          body.x += dx / dist * kind.speed;
-          body.y += dy / dist * kind.speed;
+        // Look for the player every 4th frame; remember where we last saw them.
+        if (timer % 4 == 1) sawPlayer = scene.CanSee(body.x, body.y, eyes, player.x, player.y, player.height);
+        if (sawPlayer) (lastSeenX, lastSeenY) = (player.x, player.y);
+        // Head for the player if we can see them, or else to where we last
+        // did, steering around walls on the way (see Steer).
+        double tx = lastSeenX - body.x, ty = lastSeenY - body.y;
+        double targetDist = Math.Sqrt(tx * tx + ty * ty);
+        if (dist > kind.radius + Player.radius && targetDist > kind.speed) {
+          var (mx, my) = Steer(tx / targetDist, ty / targetDist);
+          // The final boss gets faster once it's below half health.
+          double speed = kind.final && health < kind.health / 2 ? kind.speed * 1.5 : kind.speed;
+          body.x += mx * speed;
+          body.y += my * speed;
+          if (sawPlayer) FacePlayer(dx, dy); else FacePlayer(mx, my);
+        } else {
+          FacePlayer(dx, dy);
         }
         // Don't stand inside the player or each other, then don't stand in walls.
         Player.PushApart(ref body.x, ref body.y, kind.radius + Player.radius, player.x, player.y);
@@ -160,7 +203,9 @@ class Monster {
         body.animFrame = Math.Min(timer * attackAnim.sprites.Length / 12, attackAnim.sprites.Length - 1);
         if (timer == 10) DoAttack(player, dist, eyes);
         if (timer >= 20) {
-          cooldown = 35;   // one second before the next attack
+          // One second before the next attack; the final boss, when it's
+          // losing, only waits about half a second.
+          cooldown = kind.final && health < kind.health / 2 ? 18 : 35;
           SetState(State.Chase);
         }
         break;
@@ -168,7 +213,10 @@ class Monster {
       case State.Pain:
         body.anim = painAnim;
         body.animFrame = 0;
-        if (timer >= 6) SetState(State.Chase);
+        if (timer >= Math.Max(6, stunTimer)) {
+          stunTimer = 0;
+          SetState(State.Chase);
+        }
         break;
 
       case State.Dead:
@@ -177,6 +225,59 @@ class Monster {
         body.animFrame = Math.Min(timer / 5, deathAnim.sprites.Length - 1);
         break;
     }
+  }
+
+  void WakeUp(Player player) {
+    (lastSeenX, lastSeenY) = (player.x, player.y);
+    sawPlayer = true;
+    SetState(State.Chase);
+  }
+
+  // Simple path finding: try to walk the way we want to go (dirX, dirY). If
+  // a wall is in the way within a short distance, try turning 40, 80, 120
+  // degrees to one side and then the other, and keep the first way that's
+  // clear for a few frames, so it walks around pillars and through doorways
+  // instead of grinding against the wall. Returns the direction to move in.
+  // Bumping into a closed door opens it (Movers.MonsterBump).
+  (double, double) Steer(double dirX, double dirY) {
+    ref var body = ref Body;
+    double probe = kind.radius + 24;
+    if (steerTimer > 0) {
+      steerTimer--;
+      var kept = Turn(dirX, dirY, steerAngle);
+      if (!scene.PathBlocked(body.x, body.y, body.x + kept.x * probe, body.y + kept.y * probe, Floor)) {
+        return kept;
+      }
+    }
+    // Which side to try first: keep turning the way we turned last time.
+    int side = steerAngle < 0 ? -1 : 1;
+    foreach (double turn in new double[] { 0, 40, -40, 80, -80, 120, -120 }) {
+      var d = Turn(dirX, dirY, turn * side);
+      if (scene.PathBlocked(body.x, body.y, body.x + d.x * probe, body.y + d.y * probe, Floor)) continue;
+      steerAngle = turn * side;
+      steerTimer = turn == 0 ? 0 : 12;
+      return d;
+    }
+    // Boxed in: maybe it's a door. Back off for a moment either way.
+    scene.movers.MonsterBump(body.x, body.y, kind.radius + 24);
+    steerAngle = 180;
+    steerTimer = 6;
+    return (-dirX, -dirY);
+  }
+
+  // The arrow (x, y) turned by `degrees` (counterclockwise).
+  static (double x, double y) Turn(double x, double y, double degrees) {
+    double r = degrees * Math.PI / 180, c = Math.Cos(r), s = Math.Sin(r);
+    return (x * c - y * s, x * s + y * c);
+  }
+
+  // A glow stick went off where this monster could see it: it stands there
+  // dazed (the pain picture) for `frames`, half as long for a boss.
+  public void Stun(int frames, Player player) {
+    if (!Solid) return;
+    if (state == State.Idle) (lastSeenX, lastSeenY) = (player.x, player.y);
+    stunTimer = kind.boss ? frames / 2 : frames;
+    SetState(State.Pain);
   }
 
   // Turn the sprite toward the player, so the renderer picks the right angle.
@@ -211,10 +312,13 @@ class Monster {
       // dz = how much it climbs (or drops) per map unit flown.
       double z = Floor + 32;
       double dz = (player.height - 12 - z) / dist;
-      var ball = kind.sprite == "BOSS" ? scene.Anim("BAL7", "AB") : scene.Anim("BAL1", "AB");
-      scene.projectiles.Add(new Projectile(
-        body.x, body.y, z, (player.x - body.x) / dist, (player.y - body.y) / dist, dz,
-        kind.sprite == "BOSS" ? 15 : 10, RollDamage(), false, ball));
+      var ball = kind.boss ? scene.Anim("BAL7", "AB") : scene.Anim("BAL1", "AB");
+      // A volley fans out 8 degrees between balls, centered on the player.
+      for (int i = 0; i < kind.volley; i++) {
+        var (bx, by) = Turn((player.x - body.x) / dist, (player.y - body.y) / dist, (i - (kind.volley - 1) / 2.0) * 8);
+        scene.projectiles.Add(new Projectile(body.x, body.y, z, bx, by, dz,
+          kind.boss ? 15 : 10, RollDamage(), false, ball));
+      }
     }
   }
 
@@ -228,15 +332,17 @@ class Monster {
       // Experience for the roguelike side, saved right away (see Progress in Player.cs).
       Progress.xp += Math.Max(1, kind.health / 10);
       Progress.Save();
+      if (kind.final) scene.bossDefeatedTimer = 1;   // the game is won (Scene.Update)
       return;
     }
     // Getting hit wakes a monster up, and sometimes makes it flinch.
-    if (state == State.Idle) PlaySound(kind.seeSound, player);
-    if (Random.Shared.Next(256) < kind.painChance) {
+    if (state == State.Idle) {
+      PlaySound(kind.seeSound, player);
+      WakeUp(player);
+    }
+    if (Random.Shared.Next(256) < kind.painChance && stunTimer == 0) {
       PlaySound(kind.painSound, player);
       SetState(State.Pain);
-    } else if (state == State.Idle) {
-      SetState(State.Chase);
     }
   }
 }

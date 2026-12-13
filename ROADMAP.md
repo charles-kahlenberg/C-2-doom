@@ -112,12 +112,21 @@ game yet:
   (hands, slingshot, candy cane, bubble blower, super soaker) each with their own ammo.
   `tools/placeholders/make_assets.py` makes placeholder guards, scientists, weapons and sounds
   (see `art/placeholder/README.md`).
-- **Missing:** real doors and lifts that open with "use" (E still opens every door at once),
-  monster path finding (they walk straight at you), throwables, slip triggers (the flip exists, nothing calls it yet), our own art and sounds (everything above uses doom1.wad
-  stand-ins), the real HUD portrait.
+  Doors and lifts that open with E, one at a time, and close again on their own; walk-over
+  lifts; monsters open doors they bump into (`Movers.cs`). Monsters remember where they last saw
+  you, go there, and steer around walls and corners (`Monster.cs`). Throwables: G water balloon
+  (splash damage), C glow stick (stuns monsters that see it, flashes you if you look at it).
+  Slips (`Slips.cs`): none on floors 1-3, rare on floor 4, more on floor 5 and constant while
+  its boss fights you, and on floor 6 the drawing is gone for good once the dean wakes up.
+  Bosses: floor 3 and floor 5 mini-bosses, the final boss on floor 6 (throws volleys of
+  fireballs, gets faster at half health, beating it wins). The six floors, `floors.wad`.
+- **Missing:** our own art and sounds (everything above uses doom1.wad stand-ins and the
+  placeholders), the real HUD portrait, throwable melee (cut list).
 
-Charles builds this version's floors as Doom maps in **Ultimate Doom Builder** (or SLADE), loaded
-as a PWAD. The engine already loads PWADs: `dotnet run -- 0 floors.wad`.
+The six floors are drawn as text in `tools/floors_layout.py` and built into `floors.wad` by
+`tools/make_floors.py` (with the `zdbsp` node builder); the game loads it automatically. Charles
+can keep editing them as text, or open `floors.wad` in **Ultimate Doom Builder** (or SLADE) and
+change them there. Other PWADs still load from the command line: `dotnet run -- 0 my.wad`.
 
 ## Schedule (one week per row)
 

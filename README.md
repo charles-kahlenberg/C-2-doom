@@ -15,10 +15,19 @@ documentation.
 Left click or Left Ctrl to fire (aim up and down with the mouse).
 1-5 or the mouse wheel switch weapons: 1 hands, 2 slingshot, 3 candy cane, 4 bubble blower,
 5 super soaker (you find 3-5 on the map). With the Tab map open, number keys pick a map instead.
-Right click or Q to hug (melee). E opens doors and presses exit switches.
+Right click or Q to hug (melee). E opens the door or lift in front of you and presses exit switches.
+G throws a water balloon (splash damage), C throws a glow stick (stuns monsters that see it,
+and flashes you if you look at it). V switches between the cute and real worlds.
 When you die (or win), click to start a new run from floor 1; XP is kept in `save.txt`
 next to the game.
-The original Fake Doom keys below still work too.
+The original Fake Doom keys below still work too, except that opening every door at once
+moved from E to P.
+
+**Floors:** the six floors are `floors.wad`, loaded on top of `doom1.wad` automatically (they
+replace E1M1-E1M6, and beating E1M6 wins). They are drawn as text in `tools/floors_layout.py` and
+built with `python3 tools/make_floors.py --png` (needs the `zdbsp` node builder on your PATH),
+which also writes the top-down sketches in `design/floors/`. You can also open `floors.wad` in
+Ultimate Doom Builder or SLADE and edit it there. To start on a floor: `dotnet run -- 0 E1M3`.
 
 ---
 
@@ -28,7 +37,7 @@ Another recreation of Doom rendering engine inspired by the [Recreating DOOM](ht
 
 This project is originaly written in javascript in two parts, which are available [here](https://kfdf.github.io/fake-doom/js/2d.html) and [here](https://kfdf.github.io/fake-doom/js/3d.html) (open with Ctrl+click in new window to avoid Alt+arrow issues). The first part corresponds to the first three and a half episodes of Recreating Doom. Use arrow keys or numpad to move and rotate the player, use left Alt key for strafing and press and hold Space to see animated visualisation of search and traversal of BSP trees. Toggling switches in the upper left corner changes rendering options. The second, much larger part, is the final result. Additional controls include left Shift for very slow walking, Q and A to look up and down a bit. Holding Space now shows rendering of a frame in slow motion, column by column, row by row, sprite by sprite. 
 
-The project is also available in C#, with (arguably) better structure and less clutter in some algorithms thanks to value types. Some enhancements over the javascript version include correct rendering of spectres (I tried to make them look cooler), multiple resolutions and parallel rendering, controlled by the PageUp/PageDown and Home/End keys respectively. There are no onscreen controls so options are controled by keyboard: keys 1 through 9 can be used to select a map, Z and X to zoom in and out, Tab for map view, R and F to look up and down, E to toggle doors and raise floors in monster pits, L for light levels, O to toggle overbright mode and V to flip between the cute and real worlds (you start in the cute one).
+The project is also available in C#, with (arguably) better structure and less clutter in some algorithms thanks to value types. Some enhancements over the javascript version include correct rendering of spectres (I tried to make them look cooler), multiple resolutions and parallel rendering, controlled by the PageUp/PageDown and Home/End keys respectively. There are no onscreen controls so options are controled by keyboard: keys 1 through 9 can be used to select a map, Z and X to zoom in and out, Tab for map view, R and F to look up and down, P to toggle doors and raise floors in monster pits, L for light levels, O to toggle overbright mode and V to flip between the cute and real worlds (you start in the cute one).
  
 The DIYDoom series end abruptly, and the creator of Recreating Doom added some missing features and took some different approaches. This project is no different. There are some additions and changes. The most obvious addition is rendering of monsters, items and semitransparent textures (which I call "floaters"). The C# version can also load pwads via command line arguments. The first argument is `1` or `2` to select the base wad, `doom.wad` or `doom2.wad`. It can be followed by additional wads, like so: `fakedoom 2 btsx_e2a.wad btsx_e2b.wad`. Maps with ZDoom's extended nodes, like `TheGiven` and many maps from `Sunder` are supported. Monsters and animations are limited to those in Doom 2, so any maps with custom animations and sprites will have glitches. This project is not about being complete and accurate, it's about math and algorithms, so non rendering functionality is kept to a minimum.
 

@@ -46,18 +46,21 @@ class Player {
   //                frames (about 3 a second). Program.cs also reads it to pick
   //                the weapon's "just fired" picture.
   // hugCooldown  — the same for the hug (melee).
-  // hurtTimer, pickupTimer — frames left of the red / yellow screen flash.
+  // hurtTimer, pickupTimer, flashTimer — frames left of the red / yellow /
+  //                white (glow stick) screen flash.
   // deadTimer    — frames since you died (Program.cs waits a second before
   //                letting you restart).
-  public int health, maxHealth, fireCooldown, hugCooldown, hurtTimer, pickupTimer, deadTimer;
+  // throwCooldown — frames until you can throw another balloon or glow stick.
+  public int health, maxHealth, fireCooldown, hugCooldown, throwCooldown, hurtTimer, pickupTimer, flashTimer, deadTimer;
 
   // --- Weapons -----------------------------------------------------------
   // Each weapon uses one kind of ammo; melee weapons use none.
   // C#: an enum's values are numbers underneath (None = 0, Candy = 1, ...),
   // so `ammo[(int)AmmoType.Candy]` picks the candy count out of the array.
-  public enum AmmoType { None, Candy, Bubbles, Water }
-  public int[] ammo = new int[4];
-  public static readonly int[] maxAmmo = [0, 200, 300, 100];
+  // Balloons and GlowSticks are the throwables (G and C), not a weapon's ammo.
+  public enum AmmoType { None, Candy, Bubbles, Water, Balloons, GlowSticks }
+  public int[] ammo = new int[6];
+  public static readonly int[] maxAmmo = [0, 200, 300, 100, 10, 10];
   // One row per weapon, in number-key order (1 = hands, 2 = slingshot, ...).
   //   folder       — art/sprites/<folder>/idle_0.png and fire_0.png (Program.cs)
   //   cooldown     — frames between shots or swings
@@ -103,7 +106,8 @@ class Player {
     [2007] = (0, AmmoType.Candy, 5, -1),    [2048] = (0, AmmoType.Candy, 25, -1),     // candy bag, candy jar
     [2008] = (0, AmmoType.Bubbles, 10, -1), [2049] = (0, AmmoType.Bubbles, 40, -1),   // soap bottle, jug
     [2047] = (0, AmmoType.Water, 10, -1),   [17] = (0, AmmoType.Water, 40, -1),       // water bottle, jug
-    [2010] = (0, AmmoType.Candy, 5, -1),    [2046] = (0, AmmoType.Candy, 25, -1),     // balloons later
+    [2010] = (0, AmmoType.Balloons, 1, -1), [2046] = (0, AmmoType.Balloons, 4, -1),   // water balloon, bag of them
+    [2045] = (0, AmmoType.GlowSticks, 3, -1),                                         // glow sticks
     [8] = (0, AmmoType.Candy, 20, -1),      [2006] = (0, AmmoType.Candy, 40, -1),
     [2001] = (0, AmmoType.Water, 20, 4),    [2002] = (0, AmmoType.Bubbles, 40, 3),
     [2005] = (0, 0, 0, 2),                  [2003] = (0, AmmoType.Candy, 10, -1),
@@ -141,6 +145,7 @@ class Player {
   public void Update(InputState input) {
     if (hurtTimer > 0) hurtTimer--;
     if (pickupTimer > 0) pickupTimer--;
+    if (flashTimer > 0) flashTimer--;
     // --- Dead: no moving or shooting, the view sinks to the floor -----------
     if (health <= 0) {
       deadTimer++;
@@ -313,27 +318,62 @@ class Player {
       Melee(10, 20);
     }
 
-    // --- Step G: exits --------------------------------------------------------
-    // Line types from Doom map editors: 11 = exit switch, 51 = secret exit
-    // switch (you press E at them), 52 = exit line, 124 = secret exit line
-    // (you walk over them).
-    foreach (var line in scene.linedefs) {
-      if (line.lineType == 52 || line.lineType == 124) {
-        if (scene.Crosses(line, oldX, oldY, x, y, out _)) exited = true;
-      } else if (input.use && (line.lineType == 11 || line.lineType == 51)) {
-        // Close enough (64 units, Doom's reach) and in front of us?
-        var a = scene.vertexes[line.startVertexIdx];
-        var b = scene.vertexes[line.endVertexIdx];
-        var (closestX, closestY) = ClosestPointOnWall(a.x, a.y, b.x, b.y, x, y);
-        double toX = closestX - x, toY = closestY - y;
-        if (toX * toX + toY * toY < 64 * 64 && toX * losDx + toY * losDy > 0) {
-          Sounds.Play("DSSWTCHX");
-          exited = true;
-        }
+    // --- Step G: throwables ----------------------------------------------------
+    // G throws a water balloon (really a grenade), C a glow stick (really a
+    // flashbang). They fly in an arc, land, and go off a moment later; see
+    // Projectile.cs for what they do.
+    if (throwCooldown > 0) throwCooldown--;
+    if (throwCooldown == 0 && (input.throwBalloon || input.throwGlow)) {
+      var type = input.throwBalloon ? AmmoType.Balloons : AmmoType.GlowSticks;
+      if (ammo[(int)type] > 0) {
+        ammo[(int)type]--;
+        throwCooldown = 20;
+        Sounds.Play("DSPUNCH", 0.4);
+        scene.projectiles.Add(Projectile.Throw(scene, x, y, height - 8, losDx, losDy, vertAngle,
+          type == AmmoType.Balloons ? Projectile.Kind.Balloon : Projectile.Kind.GlowStick));
       }
     }
 
-    // --- Step H: pick things up -----------------------------------------------
+    // --- Step H: E (use), exits, doors and walk-over lines --------------------
+    // Line types from Doom map editors: 11 = exit switch, 51 = secret exit
+    // switch (you press E at them), 52 = exit line, 124 = secret exit line
+    // (you walk over them). Doors and lifts are in Movers.cs.
+    // E works on the nearest usable line within 64 units (Doom's reach) in
+    // front of you, so a door and a switch side by side don't both go off.
+    int useIdx = -1;
+    double useDist = 64 * 64;
+    for (int i = 0; i < scene.linedefs.Length; i++) {
+      ref var line = ref scene.linedefs[i];
+      if (line.lineType == 52 || line.lineType == 124) {
+        if (scene.Crosses(line, oldX, oldY, x, y, out _)) exited = true;
+        continue;
+      }
+      if (line.lineType != 0 && (oldX != x || oldY != y) && scene.Crosses(line, oldX, oldY, x, y, out _)) {
+        scene.movers.Cross(i);
+      }
+      bool usable = line.lineType == 11 || line.lineType == 51 || Movers.IsUsable(line.lineType);
+      if (!input.use || !usable) continue;
+      var a = scene.vertexes[line.startVertexIdx];
+      var b = scene.vertexes[line.endVertexIdx];
+      var (closestX, closestY) = ClosestPointOnWall(a.x, a.y, b.x, b.y, x, y);
+      double toX = closestX - x, toY = closestY - y;
+      double d2 = toX * toX + toY * toY;
+      if (d2 < useDist && toX * losDx + toY * losDy > 0) {
+        useIdx = i;
+        useDist = d2;
+      }
+    }
+    if (useIdx != -1) {
+      short type = scene.linedefs[useIdx].lineType;
+      if (type == 11 || type == 51) {
+        Sounds.Play("DSSWTCHX");
+        exited = true;
+      } else {
+        scene.movers.Use(useIdx);
+      }
+    }
+
+    // --- Step I: pick things up -----------------------------------------------
     // Walk within 32 units of an item to take it, but only if it helps:
     // health when you're hurt, candy when you're not full.
     for (int i = 0; i < scene.mapThingCount; i++) {
@@ -360,7 +400,7 @@ class Player {
       Sounds.Play(newWeapon ? "DSWPNUP" : "DSITEMUP");
     }
 
-    // --- Step I: slime and lava floors ----------------------------------------
+    // --- Step J: slime and lava floors ----------------------------------------
     // Doom sector types 7, 5 and 16 (and 4, which also blinks) hurt 5, 10 or 20
     // every 32 frames (about once a second) while you stand in them.
     if (scene.frameCount % 32 == 0) {
