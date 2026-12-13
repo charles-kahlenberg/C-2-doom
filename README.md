@@ -41,8 +41,9 @@ moved from E to P.
 be swapped the same way: a WAV named after the sound's lump (for example `DSDOROPN.wav` for doors) in
 `art/sounds/` or `art/sounds_real/` plays instead of the WAD's. The cute world's music is every song
 (`.mp3`, `.ogg`, `.wav` or `.flac`) in `art/sounds/` or `art/music/cute/`, played on shuffle: a song
-can't come back until two others have played, and it pauses during slips. The real world loops
-`art/music/real.ogg` (or `art/music/music.ogg`, which the cute world also plays if it has no songs).
+can't come back until two others have played, and it pauses during slips. The real world does the
+same with every song in `art/sounds_real/` or `art/music/real/` (except "No Return to Light", which
+is only for the title screen).
 The game stays quiet with no music files. The volume is the title screen's MUSIC setting
 (4 of 10 by default).
 
