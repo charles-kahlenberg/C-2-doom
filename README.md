@@ -38,7 +38,8 @@ are packed the same way. Real-world sprites that Doom doesn't have (the crossbow
 `art/sprites/<weapon>/idle_0.png` plus `fire_0.png`, `fire_1.png` ... for a shot or swing, played
 in order (the candy cane hit has four). The real-world versions go in `<weapon>_real/`, so the
 candy cane becomes a machete and the slingshot a crossbow. Weapons are drawn at 60% of the
-picture's size (`weaponScale` in `Program.cs`).
+picture's size (`weaponScale` in `Program.cs`). A door's picture is stretched to fill its doorway once, so a door
+texture of any size shows whole on a door of any width or height.
 
 ---
 

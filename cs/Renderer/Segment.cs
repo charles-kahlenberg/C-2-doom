@@ -31,7 +31,7 @@ partial class Renderer {
   void DrawWallColumn(
     short column, short from, short upto,
     Texture texture, byte[] colormap, double dist,
-    double textureWorldTop, double textureX
+    double textureWorldTop, double textureX, double rowScale = 1
   ) {
     int texCol = textureX.ToInt() % texture.width;
     if (texCol < 0) texCol += texture.width;
@@ -42,7 +42,10 @@ partial class Renderer {
     int idxFrom = from * viewportWidth + column;
     int idxUpto = upto * viewportWidth;
     for (int idx = idxFrom; idx < idxUpto; idx += viewportWidth) {
-      int texRow = (textureWorldTop - texWorldRow).ToInt() & 0x7f;
+      // rowScale = texture rows per map unit (1 except on door faces, which
+      // stretch their picture to fill the door exactly once; see RenderPortal).
+      int texRow = rowScale == 1 ? (textureWorldTop - texWorldRow).ToInt() & 0x7f :
+        Math.Clamp(((textureWorldTop - texWorldRow) * rowScale).ToInt(), 0, texture.height - 1);
       texWorldRow -= texWorldStep;
       pixels[idx] = colormap[wallPixels[textureColStart + texRow]];
     }               
@@ -167,6 +170,23 @@ partial class Renderer {
         frontSector.ceilingHeight + sidedef.yOffset: 
         backSector.ceilingHeight + upperWallTexture.height + sidedef.yOffset;
     }
+    // A door's face: the picture is stretched to cover the whole door once,
+    // edge to edge and floor to ceiling, and rises with it as it opens. Without
+    // this a 64-wide door picture repeats across a 128-wide doorway (two doors
+    // side by side), and a picture taller or shorter than the room gets cut
+    // off or repeated at the top. Pictures of the right size aren't changed.
+    double doorColScale = 1, doorRowScale = 1;
+    if (isUpperWallVisible && !segment.isBackside && Movers.IsDoor(linedef.lineType)) {
+      double doorHeight = frontSector.ceilingHeight - backSector.floorHeight;
+      ref var a = ref scene.vertexes[linedef.startVertexIdx];
+      ref var b = ref scene.vertexes[linedef.endVertexIdx];
+      double doorWidth = Math.Sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+      if (doorHeight > 0 && doorWidth > 0) {
+        doorColScale = upperWallTexture.width / doorWidth;
+        doorRowScale = upperWallTexture.height / doorHeight;
+        upperTexWorldTop = backSector.ceilingHeight + doorHeight;
+      }
+    }
     if (isLowerWallVisible && (
       isLowerWallVisible = scene.wallTexs.TryGetValue(sidedef.lowerTexture, out lowerWallTexture)
     )) {
@@ -224,8 +244,9 @@ partial class Renderer {
         double wallEnd = horizon - scale * (backSector.ceilingHeight - player.height);
         short wallUpto = (short)Math.Clamp(Math.Ceiling(wallEnd), rangeFrom, rangeUpto);
         if (rangeFrom < wallUpto) {
-          double textureX = segment.offset + interOffset + sidedef.xOffset;
-          DrawWallColumn(column, rangeFrom, wallUpto, upperWallTexture, colormap, dist, upperTexWorldTop, textureX);
+          double textureX = doorColScale == 1 ? segment.offset + interOffset + sidedef.xOffset :
+            Math.Min((segment.offset + interOffset) * doorColScale, upperWallTexture.width - 1);
+          DrawWallColumn(column, rangeFrom, wallUpto, upperWallTexture, colormap, dist, upperTexWorldTop, textureX, doorRowScale);
           rendereredSomething = true;
           rangeFrom = wallUpto;
         }              
