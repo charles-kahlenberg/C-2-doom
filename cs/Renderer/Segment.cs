@@ -39,12 +39,19 @@ partial class Renderer {
     double texWorldRow = (horizon - from) * texWorldStep + player.height;
     int textureColStart = texture.height * texCol;
     var wallPixels = texture.data;
+    // Walls repeat their texture every texture.height map units. Most are 128
+    // tall, but some aren't (STEP2 is 8, so desks and slime edges repeat it),
+    // and wrapping those at 128 read past the column into other columns and
+    // past the end of the texture, which drew noise and black wedges.
+    int texHeight = texture.height, texMask = texHeight - 1;
+    bool heightIsPowerOfTwo = (texHeight & texMask) == 0;
     int idxFrom = from * viewportWidth + column;
     int idxUpto = upto * viewportWidth;
     for (int idx = idxFrom; idx < idxUpto; idx += viewportWidth) {
       // rowScale = texture rows per map unit (1 except on door faces, which
       // stretch their picture to fill the door exactly once; see RenderPortal).
-      int texRow = rowScale == 1 ? (textureWorldTop - texWorldRow).ToInt() & 0x7f :
+      int texRow = rowScale == 1 ? (heightIsPowerOfTwo ? (textureWorldTop - texWorldRow).ToInt() & texMask :
+          ((textureWorldTop - texWorldRow).ToInt() % texHeight + texHeight) % texHeight) :
         Math.Clamp(((textureWorldTop - texWorldRow) * rowScale).ToInt(), 0, texture.height - 1);
       texWorldRow -= texWorldStep;
       pixels[idx] = colormap[wallPixels[textureColStart + texRow]];
