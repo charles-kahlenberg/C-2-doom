@@ -123,6 +123,9 @@ class Player {
   // Doom's weapon pickups stand in for ours until the floors are built:
   // shotgun = super soaker, chaingun = bubble blower, chainsaw = candy cane.
   // C#: `(int health, ...)` is a tuple with named parts.
+  // How close (map units, center to center) you have to walk to an item to
+  // pick it up. Every pickup uses it. 32 until Dec 13, doubled to 64.
+  public const double PickupRange = 64;
   static Dictionary<int, (int health, AmmoType type, int amount, int weapon)> pickups = new() {
     [2011] = (10, 0, 0, -1), [2012] = (25, 0, 0, -1), [2014] = (1, 0, 0, -1), [2013] = (100, 0, 0, -1),
     [2007] = (0, AmmoType.Candy, 5, -1),    [2048] = (0, AmmoType.Candy, 25, -1),     // candy bag, candy jar
@@ -439,14 +442,14 @@ class Player {
     }
 
     // --- Step I: pick things up -----------------------------------------------
-    // Walk within 32 units of an item to take it, but only if it helps:
+    // Walk within PickupRange units of an item to take it, but only if it helps:
     // health when you're hurt, candy when you're not full.
     for (int i = 0; i < scene.mapThingCount; i++) {
       ref var thing = ref scene.things[i];
       // C#: `out var item` fills `item` if the type is in the table.
       if (thing.hidden || !pickups.TryGetValue(thing.type, out var item)) continue;
       double dx2 = thing.x - x, dy2 = thing.y - y;
-      if (dx2 * dx2 + dy2 * dy2 > 32 * 32) continue;
+      if (dx2 * dx2 + dy2 * dy2 > PickupRange * PickupRange) continue;
       int t = (int)item.type;
       bool newWeapon = item.weapon >= 0 && !hasWeapon[item.weapon];
       if (item.health > 0 && health < maxHealth) {
