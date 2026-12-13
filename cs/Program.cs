@@ -99,6 +99,9 @@ foreach (string arg in args.Skip(1)) {
 // replace stays real. Right now it's all placeholders made by
 // tools/make_placeholder_cute.py.
 var cuteWad = layerOptional("art/placeholder/c2-cute.wad", new WadReader(OpenWad("cute.wad"), wad));
+// Finished cute art (walls from art/textures/, packed by tools/make_art_wad.py)
+// goes on top of the placeholders. The real world keeps Doom's own textures.
+cuteWad = layerOptional("art/cute-art.wad", cuteWad);
 
 // ---------------------------------------------------------------------------
 // 2. Load the first map
@@ -164,7 +167,9 @@ var pixels = new uint[renderers.width * renderers.height];
 // Every picture has two looks: [0] = real, from a folder ending in _real
 // (the crossbow), and [1] = cute (the slingshot). Art in art/ wins; until there
 // is some, the placeholder in art/placeholder/ is used. No fire picture = use
-// the idle one; no real picture = the cute one in both worlds.
+// the idle one; no real picture = the cute one in both worlds. A weapon can
+// have several fire pictures, fire_0.png, fire_1.png, ..., played in order
+// over one swing or shot (the candy cane's hit).
 string findArt(string rel) => FindOptional("art/" + rel) ?? FindOptional("art/placeholder/" + rel);
 Texture2D load(string path) => Raylib.LoadTexture(path);
 // C#: an array of tuples, one (idle, fire) pair per weapon, same order as
@@ -173,9 +178,12 @@ var weaponTextures = new[] { "_real", "" }.Select(suffix => Player.Weapons.Selec
   string idlePath = findArt($"sprites/{w.folder}{suffix}/idle_0.png")
     ?? findArt($"sprites/{w.folder}/idle_0.png");
   var idle = load(idlePath);
-  string firePath = findArt($"sprites/{w.folder}{suffix}/fire_0.png")
-    ?? findArt($"sprites/{w.folder}/fire_0.png");
-  return (idle, fire: firePath == null ? idle : load(firePath));
+  // The fire frames come from the same folder as fire_0.png.
+  string folder = findArt($"sprites/{w.folder}{suffix}/fire_0.png") != null ? $"sprites/{w.folder}{suffix}" : $"sprites/{w.folder}";
+  var fire = new List<Texture2D>();
+  for (string path; (path = findArt($"{folder}/fire_{fire.Count}.png")) != null;) fire.Add(load(path));
+  if (fire.Count == 0) fire.Add(idle);
+  return (idle, fire: fire.ToArray());
 }).ToArray()).ToArray();
 // HUD portraits (art/placeholder/hud/face_real/ and face/): health0 (fine) ..
 // health4, hurt, dead. If they're missing, drawFace draws the circle smiley.
@@ -445,7 +453,7 @@ while (!Raylib.WindowShouldClose()) {
 Raylib.UnloadRenderTexture(canvas);
 foreach (var (idle, fire) in weaponTextures.SelectMany(look => look)) {
   Raylib.UnloadTexture(idle);
-  if (fire.Id != idle.Id) Raylib.UnloadTexture(fire);
+  foreach (var frame in fire) if (frame.Id != idle.Id) Raylib.UnloadTexture(frame);
 }
 foreach (var face in faceTextures.SelectMany(look => look)) {
   if (face is Texture2D f) Raylib.UnloadTexture(f);
@@ -517,8 +525,16 @@ void drawWeaponAndHud() {
   // C#: `cond ? a : b` picks a if cond is true, else b.
   int look = Scene.cute ? 1 : 0;   // which of the two looks: real or cute
   var (idleTex, fireTex) = weaponTextures[look][player.weapon];
-  var sprite = player.fireCooldown > 6 ? fireTex : idleTex;
+  var sprite = player.fireCooldown > 6 ? fireTex[0] : idleTex;
   float kick = player.fireCooldown > 9 ? 4 : 0;
+  // Several fire frames: spread them evenly over the weapon's cooldown, no kick.
+  // C#: `elapsed * n / cooldown` is integer division, so it steps 0, 1, 2 ...
+  if (fireTex.Length > 1 && player.swinging && player.fireCooldown > 0) {
+    int cooldown = player.CurrentWeapon.cooldown;
+    int elapsed = cooldown - player.fireCooldown;
+    sprite = fireTex[Math.Clamp(elapsed * fireTex.Length / cooldown, 0, fireTex.Length - 1)];
+    kick = 0;
+  }
   // Hugging: the slingshot dips out of the way (placeholder until there are
   // hug frames). Dead: it's gone.
   if (player.hugCooldown > 5) kick = 40;

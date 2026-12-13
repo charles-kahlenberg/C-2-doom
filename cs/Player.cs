@@ -90,7 +90,11 @@ class Player {
     if (idx < 0 || idx >= Weapons.Length || !hasWeapon[idx] || idx == weapon) return;
     weapon = idx;
     fireCooldown = 6;   // a short pause while you swap
+    swinging = false;   // the pause isn't a shot, so no fire frames
   }
+  // true from a shot or swing until the next weapon swap; the HUD plays the
+  // weapon's fire frames while this is set and fireCooldown is counting down.
+  public bool swinging;
 
   // Set when you use an exit switch or walk over an exit line; Program.cs
   // then loads the next floor.
@@ -282,6 +286,7 @@ class Player {
     var w = CurrentWeapon;
     if (input.fire && fireCooldown == 0 && CurrentAmmo != 0) {
       fireCooldown = w.cooldown;
+      swinging = true;
       Sounds.Play(w.sound, 0.5);
       if (w.melee) {
         Melee(w.minDamage, w.maxDamage);

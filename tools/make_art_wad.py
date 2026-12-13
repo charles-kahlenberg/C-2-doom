@@ -1,0 +1,55 @@
+"""Packs the finished cute-world art in art/textures/ into art/cute-art.wad.
+
+The game loads cute-art.wad on top of cute.wad and the placeholders, in the
+cute world only (the real world keeps Doom's own textures). Run it from the
+repo root after adding or changing a PNG in art/textures/:
+
+    python3 tools/make_art_wad.py
+
+art/textures/CWALL1.png  the room wall (also used for corridors until there is a CWALL2.png)
+art/textures/CWALL2.png  the corridor wall (optional)
+
+Each PNG becomes a wall patch and texture of the same name, plus the Doom
+texture names the floors use for that wall (STAND_IN below). Colors are
+snapped to Doom's palette, so keep the art in roughly those colors.
+"""
+import os
+import sys
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools", "placeholders"))
+import wad as W  # noqa: E402
+
+# Doom texture name -> our art, first one that exists wins.
+STAND_IN = {
+    "STARTAN3": ["CWALL1"], "STARTAN2": ["CWALL1"],
+    "STARG3": ["CWALL2", "CWALL1"], "BROWN1": ["CWALL2", "CWALL1"],
+}
+
+
+def main():
+    folder = os.path.join(ROOT, "art", "textures")
+    pngs = {os.path.splitext(f)[0].upper(): os.path.join(folder, f)
+            for f in sorted(os.listdir(folder)) if f.lower().endswith(".png")}
+    q = W.Quantizer(W.Wad(os.path.join(ROOT, "doom1.wad")).palette())
+    images = {name: Image.open(path).convert("RGBA") for name, path in pngs.items()}
+    lumps = [("P_START", b"")]
+    for name, img in images.items():
+        lumps.append((name, W.encode_picture(img, q, left=0, top=0)))
+    lumps.append(("P_END", b""))
+    textures = [(name, img.width, img.height, [(name, 0, 0)]) for name, img in images.items()]
+    for doom_name, ours in STAND_IN.items():
+        pick = next((o for o in ours if o in images), None)
+        if pick:
+            img = images[pick]
+            textures.append((doom_name, img.width, img.height, [(pick, 0, 0)]))
+    pnames, tex1 = W.texture_lumps(textures)
+    lumps += [("PNAMES", pnames), ("TEXTURE1", tex1)]
+    out = os.path.join(ROOT, "art", "cute-art.wad")
+    W.write_wad(out, lumps)
+    print(f"wrote {out}: {len(images)} pictures, {len(textures)} textures")
+
+
+if __name__ == "__main__":
+    main()
