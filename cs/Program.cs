@@ -133,6 +133,9 @@ for (int i = 0; i < overbrightPalette.Length; i++) {
   b = Math.Min(0xff, (b + 30) * 3 / 2);
   overbrightPalette[i] =  0xff000000 | b << 16 | g << 8 | r;
 }
+// The real world starts brightened (O toggles it). The cute world always uses
+// the normal palette: brightening it washes the paper drawings out to white.
+bool brighten = true;
 var palette = overbrightPalette;   // the palette currently in use
 
 // One InputState object, reused every frame — the loop overwrites its fields.
@@ -266,7 +269,7 @@ while (!Raylib.WindowShouldClose()) {
 
   // Toggles. `x = !x` flips a bool: true → false, false → true.
   if (Raylib.IsKeyPressed(KeyboardKey.O)) {
-    palette = palette == normalPalette ? overbrightPalette : normalPalette;
+    brighten = !brighten;
   }
   if (Raylib.IsKeyPressed(KeyboardKey.V)) {
     // Swap every texture, sprite and sound: real ↔ cute. On floors 4-6 the
@@ -375,6 +378,7 @@ while (!Raylib.WindowShouldClose()) {
   // (movement), then the renderers (resolution/thread changes).
   // The real world showing through the drawing, floors 4-6 (Slips.cs).
   Slips.Update(ourFloors ? mapName[3] - '0' : 0, scene);
+  palette = brighten && !Scene.cute ? overbrightPalette : normalPalette;
   if (newMapName.Length < mapName.Length) {
     scene.Update(input, player);
     player.Update(input);
