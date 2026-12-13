@@ -78,11 +78,10 @@ The face in the middle of the bar comes from Charles's head strips in `art/hud/f
 `python3 tools/split_faces.py` cuts each strip at its teal separator lines into
 `art/hud/faces/<world>/pain<0-3>_<frame>.png` and `dead.png`. The eight frames of a strip, left
 to right: straight, grin, ouch, look right, rampage, look left, head turned left, head turned right.
-It follows Doom's face rules: the strip follows your health (pain 0 at full, 3 below a quarter), it
-glances around when idle, shows ouch for a hit of more than 20, otherwise turns toward the side a
-hit came from (rampage for a hit from in front, or slime), grins for two seconds after a new
-weapon (this wins over a hit), shows rampage after two seconds of holding fire, and shows the
-dead face at 0 health. It follows the world on V
+It acts like Doom's face: the strip follows your health (pain 0 at full, 3 below a quarter), it
+glances around when idle, turns toward the side a hit came from (rampage for a hit from in
+front, ouch for a big hit or slime), grins for two seconds after a new weapon, shows rampage
+after two seconds of holding fire, and shows the dead face at 0 health. It follows the world on V
 and during slips.
 
 ---
