@@ -4,8 +4,9 @@
   art/title/title_real.png  (the same picture, grim)
 
 Both are 320x200, the game's screen. The kid with the glasses from the status
-bar face stands on a hill of rubble in the middle right, under a stormy sky,
-with the lab's dark glass tower behind on the left. Teachers, students,
+bar face stands on a hill of rubble in the middle right. Behind on the left
+is the school on a sunny day in cute, and the lab's dark glass tower under a
+stormy sky in real. Teachers, students,
 the lab's scientists, its dog and a creature climb up at him, and the logo sits on top. The
 bottom left is kept quiet for the menu (START GAME, SETTINGS, CREDITS), which
 the game draws over the picture.
@@ -233,26 +234,56 @@ def facility(look):
     return p
 
 
+def school():
+    """The cute world's school: a friendly brick building with a bell tower,
+    a flag, big windows and a red door. Left of center, behind the menu's top."""
+    brick = ((220, 120, 90), (220, 120, 90))
+    roof = ((150, 70, 60), (150, 70, 60))
+    p = [poly([(0, 134), (0, 70), (106, 70), (106, 134)], *brick),          # main building
+         poly([(-4, 72), (53, 52), (110, 72)], *roof),                      # roof
+         rect(40, 30, 66, 60, *brick),                                      # bell tower
+         poly([(36, 32), (53, 14), (70, 32)], *roof),
+         ell(53, 44, 6, 6, (255, 250, 220), (255, 250, 220)),               # clock
+         ink([(53, 44), (53, 40)], .7), ink([(53, 44), (56, 45)], .7),
+         stroke([(53, 14), (53, 2)], 1, (90, 90, 100), (90, 90, 100)),      # flagpole
+         poly([(53, 2), (64, 5), (53, 8)], (90, 200, 120), (90, 200, 120)),
+         rect(44, 108, 62, 134, (230, 60, 60), (230, 60, 60)),              # door
+         dot(59, 121, .9),
+         rect(38, 102, 68, 106, (250, 230, 120), (250, 230, 120), ow=.8)]   # step sign over the door
+    for x in (6, 24, 74, 92):
+        for y in (78, 104):
+            p.append(rect(x, y, x + 11, y + 14, (170, 220, 255), (170, 220, 255), ow=1))
+            p.append(ink([(x + 5.5, y), (x + 5.5, y + 14)], .6))
+            p.append(ink([(x, y + 7), (x + 11, y + 7)], .6))
+    return p
+
+
 def scene(look):
     """Everything but the logo, back to front."""
     p = []
-    # stormy sky: dark bands with heavy clouds (purple-gray crayon in cute)
-    bands = [((120, 120, 165), (14, 16, 24)), ((140, 138, 180), (22, 24, 34)),
-             ((158, 150, 192), (32, 34, 46)), ((176, 166, 200), (44, 44, 56))]
-    for i, (c, r) in enumerate(bands):
-        y0, y1 = -4 + i * 30, 30 + i * 30
-        p.append(rect(-4, y0, W + 4, y1 + 6, c, r, ow=0))
-    rng = random.Random(21)
-    for _ in range(9):
-        x, y = rng.uniform(0, W), rng.uniform(4, 70)
-        p.append(ell(x, y, rng.uniform(22, 40), rng.uniform(7, 12), (186, 184, 204), (52, 54, 66), ow=.8))
-    # a lightning bolt over the hills
-    p.append(poly([(276, 30), (266, 62), (274, 62), (262, 96), (284, 56), (276, 56), (286, 30)],
-                  (255, 236, 90), (200, 210, 230), solid=True, ow=1))
+    if look == "cute":
+        # a sunny day: blue sky, puffy clouds and a sun
+        for i, c in enumerate([(110, 170, 240), (140, 190, 245), (170, 210, 250), (200, 225, 250)]):
+            p.append(rect(-4, -4 + i * 30, W + 4, 36 + i * 30, c, ow=0))
+        rng = random.Random(21)
+        for _ in range(6):
+            x, y = rng.uniform(0, W), rng.uniform(6, 60)
+            p.append(ell(x, y, rng.uniform(16, 26), rng.uniform(6, 9), (255, 255, 255), ow=1))
+        p.append(ell(272, 66, 20, 20, (255, 230, 90), ow=1.2))
+    else:
+        # stormy sky: dark bands with heavy clouds and a lightning bolt
+        for i, r in enumerate([(14, 16, 24), (22, 24, 34), (32, 34, 46), (44, 44, 56)]):
+            p.append(rect(-4, -4 + i * 30, W + 4, 36 + i * 30, r, r, ow=0))
+        rng = random.Random(21)
+        for _ in range(9):
+            x, y = rng.uniform(0, W), rng.uniform(4, 70)
+            p.append(ell(x, y, rng.uniform(22, 40), rng.uniform(7, 12), (52, 54, 66), ow=.8))
+        p.append(poly([(276, 30), (266, 62), (274, 62), (262, 96), (284, 56), (276, 56), (286, 30)],
+                      (200, 210, 230), solid=True, ow=1))
     # mountains behind the hill
     p.append(poly([(100, 140), (150, 86), (180, 108), (215, 72), (262, 116), (300, 90), (330, 120), (330, 150), (100, 150)],
                   (120, 104, 160), (30, 28, 34)))
-    p += facility(look)
+    p += facility(look) if look == "real" else school()
     # ground (wet black pavement in real)
     p.append(rect(-4, 132, W + 4, H + 4, (110, 180, 100), (34, 34, 40), ow=0))
     # the hill the kid stands on, rubble in real
@@ -288,7 +319,7 @@ def scene(look):
 
 
 def rain(img, look):
-    """Rain: thin pale streaks in real, little blue crayon dashes in cute."""
+    """Rain on the real picture: thin pale streaks."""
     rng = random.Random(5)
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
@@ -311,8 +342,8 @@ def main():
         img = bg
         logo = draw_logo(look, seed=3)
         img.alpha_composite(logo, ((W - logo.width) // 2 + 10, 4))
-        rain(img, look)
         if look == "real":
+            rain(img, look)
             # darken the bottom left corner, where the menu goes
             shade = Image.new("L", (W, H), 0)
             d = ImageDraw.Draw(shade)
