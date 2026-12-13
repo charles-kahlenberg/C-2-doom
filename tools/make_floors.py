@@ -34,13 +34,14 @@ REGIONS = {
     "~": dict(step=-8,  fflat="NUKAGE1",  wall="STEP2", type=7),
     "D": dict(door=True),
 }
-SOLID = "#X"
+SOLID = "#XK"
 THINGS = {
     "P": 1, "z": 3004, "s": 9, "i": 3001, "d": 3002, "M": 3003, "N": 69, "J": 16,
     "j": 2011, "h": 2012, "k": 2007, "c": 2048, "b": 2049, "w": 2001, "B": 2002,
     "C": 2005, "r": 2046, "g": 2045, "a": 8,
 }
 DOOR_FACE, DOOR_TRACK, EXIT_SWITCH, STEP = "DOOR3", "DOORTRAK", "SW1STRTN", "STEP2"
+CHALKBOARD = "CHALKBRD"   # art/textures/CHALKBRD.png (cute), art/textures_real/CHALKBRD.png (real)
 WIDE_DOOR_FACE = "BIGDOOR2"   # the metal door for doorways 2 or 3 squares wide
 
 
@@ -249,6 +250,8 @@ def build_map(spec):
             if back == -1:
                 if solid_ch == "X":
                     linedefs.append((vert(*a), vert(*b), 1, 11, 0, side(front, middle=EXIT_SWITCH), -1))
+                elif solid_ch == "K":
+                    linedefs.append((vert(*a), vert(*b), 1, 0, 0, side(front, middle=CHALKBOARD), -1))
                 elif fs["kind"] == "D":
                     linedefs.append((vert(*a), vert(*b), 1 | 16, 0, 0, side(front, middle=DOOR_TRACK), -1))
                 else:
@@ -311,7 +314,8 @@ def picture(name, grid, things):
     from PIL import Image, ImageDraw
     colors = {"#": (30, 30, 30), "X": (255, 60, 60), ".": (200, 200, 190), ",": (160, 160, 150),
               "H": (220, 220, 235), "-": (150, 200, 150), "_": (120, 140, 170), "~": (80, 200, 60),
-              "o": (110, 110, 100), "x": (255, 240, 120), "D": (170, 110, 50)}
+              "o": (110, 110, 100), "x": (255, 240, 120), "D": (170, 110, 50),
+              "K": (40, 110, 70)}
     s = 16
     img = Image.new("RGB", (len(grid[0]) * s, len(grid) * s))
     d = ImageDraw.Draw(img)

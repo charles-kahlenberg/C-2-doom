@@ -128,7 +128,10 @@ game yet:
 - **Missing:** our own art and sounds (everything above uses doom1.wad stand-ins and the
   placeholders), the real HUD portrait, throwable melee (cut list).
 
-The six floors are drawn as text in `tools/floors_layout.py` and built into `floors.wad` by
+The six floors are laid out like a school (Dec 13): hallways lined with classrooms of one size,
+each with a chalkboard on the far wall (`K`, texture `CHALKBRD`, drawn by `tools/draw_chalkboards.py`),
+which are really test chambers, supply rooms and guard break rooms; floor 3's boss is in the gym,
+floor 5's in the auditorium. They are drawn as text in `tools/floors_layout.py` and built into `floors.wad` by
 `tools/make_floors.py` (with the `zdbsp` node builder); the game loads it automatically. Charles
 can keep editing them as text, or open `floors.wad` in **Ultimate Doom Builder** (or SLADE) and
 change them there. Other PWADs still load from the command line: `dotnet run -- 0 my.wad`.

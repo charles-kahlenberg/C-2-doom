@@ -38,7 +38,10 @@ The game stays quiet with no music files. The volume is `Volume`
 in `cs/BackgroundMusic.cs` (0.4 now).
 
 **Floors:** the six floors are `floors.wad`, loaded on top of `doom1.wad` automatically (they
-replace E1M1-E1M6, and beating E1M6 wins). They are drawn as text in `tools/floors_layout.py` and
+replace E1M1-E1M6, and beating E1M6 wins). They're laid out like a school: hallways with classrooms
+off them, one door after another, each classroom with a chalkboard on the far wall
+(`art/textures/CHALKBRD.png` cute, `art/textures_real/CHALKBRD.png` real, both 256x128; swap your own
+in and run `python3 tools/make_art_wad.py`). They are drawn as text in `tools/floors_layout.py` and
 built with `python3 tools/make_floors.py --png` (needs the `zdbsp` node builder on your PATH),
 which also writes the top-down sketches in `design/floors/`. You can also open `floors.wad` in
 Ultimate Doom Builder or SLADE and edit it there. To start on a floor: `dotnet run -- 0 E1M3`.
