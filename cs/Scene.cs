@@ -301,8 +301,9 @@ class Scene {
       slot.hidden = i >= projectiles.Count;
       if (slot.hidden) continue;
       var p = projectiles[i];
-      (slot.x, slot.y, slot.z, slot.hasZ, slot.anim) = (p.x, p.y, p.z, true, p.sprite);
-      slot.animFrame = frameCount / 4 % p.sprite.sprites.Length;
+      var look = !cute && p.realSprite != null ? p.realSprite : p.sprite;
+      (slot.x, slot.y, slot.z, slot.hasZ, slot.anim) = (p.x, p.y, p.z, true, look);
+      slot.animFrame = frameCount / 4 % look.sprites.Length;
     }
     // In the cute world defeated monsters are only asleep: Z's float over
     // each one, bobbing a little. Each sleeper starts at its own point in the
@@ -383,6 +384,14 @@ class Scene {
   // imp walking. Built once per map and reused (see ThingType.Frames).
   Dictionary<string, ThingType.DataEntry> anims = [];
   public bool HasSprite(string name) => real.wad.HasSprite(name);
+  // Picture number `frame` (first angle) of an animation, in the world that's
+  // showing, loaded the first time it's asked for.
+  public Picture Picture(ThingType.DataEntry anim, int frame) {
+    SpriteRadius(anim);
+    var row = anim.sprites[frame];
+    var name = Array.Find(row, s => s.Item1.value != 0).Item1;
+    return sprites[name];
+  }
   public ThingType.DataEntry Anim(string prefix, string frames, bool transparent = false) {
     string key = prefix + frames + transparent;
     if (!anims.TryGetValue(key, out var anim)) {

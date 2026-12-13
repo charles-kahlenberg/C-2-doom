@@ -3,7 +3,8 @@
 //
 //   Floors 1-3   none (floor 3's boss is the crack in the illusion)
 //   Floor 4      start, rare: about one every 25 seconds
-//   Floor 5      more: about one every 10 seconds, and constant while a boss fights you
+//   Floor 5      more: about one every 10 seconds; while the boss fights you about one
+//                every 3 seconds, each lasting a third of a second so you can follow it
 //   Floor 6      reality: slips keep coming faster until the dean wakes up,
 //                then the drawing is gone for good
 //
@@ -28,14 +29,19 @@ static class Slips {
     // 25 seconds = 875 frames ≈ 1 in 875; 10 s ≈ 1 in 350; twice a second ≈ 1 in 17.
     int chance = floor switch {
       4 => 1,
-      5 => bossFighting ? 45 : 3,
+      5 => bossFighting ? 10 : 3,
       6 => 60,
       _ => 0,
     };
+    // Floor 5's boss fight: fewer slips (about one every 3 seconds) that
+    // last long enough to see what changed, a third of a second or so.
+    // (Before: 45 in 1000, as short as everywhere else, which made the fight
+    // flicker.)
+    bool bossSlips = floor == 5 && bossFighting;
     if (slipFrames > 0) {
       slipFrames--;
     } else if (Random.Shared.Next(1000) < chance) {
-      slipFrames = Random.Shared.Next(2, 4);   // 2 or 3 frames
+      slipFrames = bossSlips ? Random.Shared.Next(10, 15) : Random.Shared.Next(2, 4);   // 10-14 frames, else 2 or 3
     }
     Scene.cute = chosenCute && !reality && slipFrames == 0;
   }

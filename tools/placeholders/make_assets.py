@@ -248,6 +248,68 @@ REAL_EXTRA = {
 }
 
 
+# Real weapons that aren't recolored cute ones: drawn from scratch so they read
+# as what they are in a slip. name -> (idle parts, [fire frame parts, ...]).
+def machete(x, y, ang):
+    """A machete held at (x, y) (the hand), blade pointing along `ang`."""
+    c, s = math.cos(ang), math.sin(ang)
+    at = lambda t, off: (x + c * t + s * off, y - s * t + c * off)   # off = across the blade
+    grip = [stroke([at(-14, 0), at(30, 0)], 13, (40, 30, 26)), ink([at(4, -6), at(4, 6)], 2), ink([at(16, -6), at(16, 6)], 2)]
+    guard = [stroke([at(32, -10), at(32, 10)], 6, (70, 70, 74))]
+    blade = poly([at(34, -7), at(34, 7), at(80, 10), at(120, 11), at(138, 2), at(132, -7)], (190, 194, 200))
+    spine = [ink([at(36, -5), at(128, -5)], 1.5)]
+    edge = [stroke([at(40, 8), at(80, 9), at(118, 9)], 2.5, (235, 238, 242))]
+    return grip + guard + [blade] + spine + edge + hand(x, y, 20)
+
+
+def crossbow(drawn):
+    """A crossbow seen from behind, stock down the middle. drawn = string
+    pulled back with a bolt loaded; else just shot (string forward, no bolt)."""
+    wood, wood2, metal = (120, 78, 44), (92, 58, 34), (64, 64, 70)
+    p = [poly([(150, 190), (170, 190), (166, 108), (154, 108)], wood),          # stock
+         rect(156, 104, 164, 160, wood2),                                          # rail
+         ell(160, 100, 9, 6, metal), ell(160, 100, 5, 3, None, None),             # stirrup
+         poly([(160, 112), (84, 120), (80, 130), (90, 126), (160, 120),            # prod (bow limbs)
+               (230, 126), (240, 130), (236, 120)], metal)]
+    nock = (160, 150) if drawn else (160, 122)
+    p += [ink([(82, 127), nock, (238, 127)], 2.2, col=(210, 200, 170))]               # string
+    if drawn:
+        p += [stroke([(160, 150), (160, 96)], 4, (150, 120, 80)),                  # bolt shaft
+              poly([(156, 98), (164, 98), (160, 86)], (200, 204, 210)),            # tip
+              poly([(160, 150), (152, 158), (160, 154), (168, 158)], (200, 40, 40))]  # fletching
+    p += [rect(157, 165, 163, 176, metal)] + hand(160, 182, 20)                   # trigger, hand
+    return p
+
+
+REAL_VIEWS = {
+    "candycane": (machete(234, 178, 1.95),
+                  [machete(214, 170, 2.25), machete(176, 172, 2.75), machete(150, 170, 3.1)]),
+    "slingshot": (crossbow(True), [crossbow(False)]),
+}
+
+
+def bolt_sprite():
+    """The crossbow's bolt in flight, seen from behind: fletching around the shaft."""
+    parts = [poly([(10, 2), (12, 10), (10, 12), (8, 10)], (200, 40, 40)),
+             poly([(2, 10), (10, 8), (12, 10), (10, 12)], (230, 230, 220)),
+             poly([(18, 10), (10, 12), (8, 10), (10, 8)], (230, 230, 220)),
+             poly([(10, 18), (8, 10), (10, 8), (12, 10)], (200, 40, 40)),
+             ell(10, 10, 2.5, 2.5, (120, 80, 50))]
+    return render(parts, (20, 20), "real", 950, outline=1.2)
+
+
+def real_view_sprites():
+    """REAL_VIEWS drawn; main() runs this last of all the drawing, because
+    PIL's noise for the real look isn't seeded and drawing these earlier would
+    change every real picture after them."""
+    out = {}
+    for name, (idle, fires) in REAL_VIEWS.items():
+        out[f"{name}_real/idle_0"] = render(idle, VW, "real", 900 + len(name), outline=2.2)
+        for i, parts in enumerate(fires):
+            out[f"{name}_real/fire_{i}"] = render(parts, VW, "real", 901 + len(name), outline=2.2)
+    return out
+
+
 def weapon_sprites():
     out = {}
     for name, (idle, fire) in weapon_views().items():
@@ -507,6 +569,7 @@ def main():
     weapons = weapon_sprites()
     for name, img in weapons.items():
         save_png(img, f"sprites/{name}.png")
+
     faces = hud_faces()
     for name, img in faces.items():
         save_png(img, f"{name}.png")
@@ -519,6 +582,16 @@ def main():
             save_png(img, f"textures{suf}/{n}.png")
         for n, img in flats[look].items():
             save_png(img, f"textures{suf}/{n}.png")
+
+    # Drawn last (see real_view_sprites): the real machete and crossbow replace
+    # the recolored cane and the T shape, and the crossbow's bolt goes to
+    # art/things_real/, packed into the committed art/real-art.wad by
+    # tools/make_art_wad.py.
+    for name, img in real_view_sprites().items():
+        save_png(img, f"sprites/{name}.png")
+    things_real = os.path.join(ROOT, "art", "things_real")
+    os.makedirs(things_real, exist_ok=True)
+    bolt_sprite().save(os.path.join(things_real, "BOLTA0.png"))
 
     sounds = SOUNDS()
     for name, s in sounds.items():

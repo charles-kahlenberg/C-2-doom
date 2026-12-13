@@ -62,6 +62,7 @@ class Player {
   public int[] ammo = new int[6];
   public static readonly int[] maxAmmo = [0, 200, 300, 100, 10, 10];
   // One row per weapon, in number-key order (1 = hands, 2 = slingshot, ...).
+  //   name, realName — what the HUD calls it in the cute and the real world
   //   folder       — art/sprites/<folder>/idle_0.png and fire_0.png (Program.cs)
   //   cooldown     — frames between shots or swings
   //   melee        — hits whoever is right in front of you instead of firing
@@ -69,16 +70,24 @@ class Player {
   //   speed        — how fast the projectile flies (map units per frame)
   //   pellets      — projectiles per shot, fanned out a little (the soaker sprays)
   //   sprite, frames — the projectile's picture (see Scene.Anim)
+  //   realSprite   — the projectile's picture in the real world, if it's a
+  //                  different thing there (the crossbow's bolt, BOLT in
+  //                  art/real-art.wad); null = the same sprite name in both
   // ponytail: water balloon, glow stick and throwable melee aren't here yet;
   // they need an arc and a splash (see ROADMAP).
-  public record Weapon(string name, string folder, AmmoType ammoType, int cooldown, bool melee,
-    int minDamage, int maxDamage, double speed, int pellets, string sprite, string frames, string sound);
+  public record Weapon(string name, string realName, string folder, AmmoType ammoType, int cooldown, bool melee,
+    int minDamage, int maxDamage, double speed, int pellets, string sprite, string frames, string sound,
+    string realSprite = null);
   public static readonly Weapon[] Weapons = [
-    new("HANDS",         "hands",        AmmoType.None,    15, true,  10, 20, 0,  1, null,   null,   "DSPUNCH"),
-    new("SLINGSHOT",     "slingshot",    AmmoType.Candy,   12, false, 10, 20, 20, 1, "BON1", "ABCD", "DSPISTOL"),
-    new("CANDY CANE",    "candycane",    AmmoType.None,    18, true,  25, 45, 0,  1, null,   null,   "DSCANE"),
-    new("BUBBLE BLOWER", "bubbleblower", AmmoType.Bubbles,  4, false,  4,  8, 14, 1, "BUBL", "AB",   "DSBUBBLE"),
-    new("SUPER SOAKER",  "supersoaker",  AmmoType.Water,   20, false,  5, 10, 18, 5, "DROP", "A",    "DSSQUIRT"),
+    new("HANDS",         "FISTS",    "hands",        AmmoType.None,    15, true,  10, 20, 0,  1, null,   null,   "DSPUNCH"),
+    new("SLINGSHOT",     "CROSSBOW", "slingshot",    AmmoType.Candy,   12, false, 10, 20, 20, 1, "BON1", "ABCD", "DSPISTOL", realSprite: "BOLT"),
+    new("CANDY CANE",    "MACHETE",  "candycane",    AmmoType.None,    18, true,  25, 45, 0,  1, null,   null,   "DSCANE"),
+    new("BUBBLE BLOWER", "SMG",      "bubbleblower", AmmoType.Bubbles,  4, false,  4,  8, 14, 1, "BUBL", "AB",   "DSBUBBLE"),
+    new("SUPER SOAKER",  "SHOTGUN",  "supersoaker",  AmmoType.Water,   20, false,  5, 10, 18, 5, "DROP", "A",    "DSSQUIRT"),
+  ];
+  // The ammo's name in each world, by AmmoType: (cute, real).
+  public static readonly (string cute, string real)[] AmmoNames = [
+    ("", ""), ("CANDY", "BOLTS"), ("BUBBLES", "ROUNDS"), ("WATER", "SHELLS"), ("BALLOONS", "GRENADES"), ("GLOW", "FLASH"),
   ];
   public int weapon = 1;                                          // index into Weapons: start with the slingshot
   public bool[] hasWeapon = [true, true, false, false, false];    // hands and slingshot from the start
@@ -302,6 +311,10 @@ class Player {
         // them, show Doom's health bonus (BON1) instead of crashing.
         var picture = scene.HasSprite(w.sprite + w.frames[0] + "0")
           ? scene.Anim(w.sprite, w.frames) : scene.Anim("BON1", "ABCD");
+        // In the real world it may be something else (a bolt, not candy).
+        // Without art/real-art.wad it stays the same picture.
+        var realPicture = w.realSprite != null && scene.HasSprite(w.realSprite + "A0")
+          ? scene.Anim(w.realSprite, "A") : null;
         for (int i = 0; i < w.pellets; i++) {
           // Fan the pellets out: turn each one's direction by a small angle
           // (0 for a single shot). Rotating (dx, dy) by a: (dx·cos − dy·sin, dx·sin + dy·cos).
@@ -309,7 +322,7 @@ class Player {
           double dirX = losDx * Math.Cos(a) - losDy * Math.Sin(a);
           double dirY = losDx * Math.Sin(a) + losDy * Math.Cos(a);
           scene.projectiles.Add(new Projectile(x, y, height - 8, dirX, dirY, slope,
-            w.speed, Random.Shared.Next(w.minDamage, w.maxDamage + 1), true, picture));
+            w.speed, Random.Shared.Next(w.minDamage, w.maxDamage + 1), true, picture) { realSprite = realPicture });
         }
       }
     }
@@ -423,7 +436,7 @@ class Player {
       if (!monster.Solid) continue;
       double dx2 = monster.X - x, dy2 = monster.Y - y;
       double dist = Math.Sqrt(dx2 * dx2 + dy2 * dy2);
-      if (dist > Monster.meleeRange + monster.Radius) continue;
+      if (dist > Monster.meleeRange + monster.HitRadius) continue;
       if ((dx2 * losDx + dy2 * losDy) / dist < 0.7) continue;
       monster.TakeDamage(Random.Shared.Next(minDamage, maxDamage + 1), this);
       break;

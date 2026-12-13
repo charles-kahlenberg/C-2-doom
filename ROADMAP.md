@@ -107,7 +107,8 @@ game yet:
   doom1.wad is the real world; in the cute world every wall, floor, sky, sprite and sound comes
   from `cute.wad` instead (same lump names, layered on top), rooms ignore lighting so the paper
   stays white, weapon frames come from `art/sprites/<thing>/` (real ones from `<thing>_real/`),
-  and the HUD changes to match. `cute.wad` is all placeholders made by
+  and the HUD changes to match (weapon and ammo names too: in the real world the slingshot is a
+  crossbow that fires bolts and the candy cane is a machete). `cute.wad` is all placeholders made by
   `tools/make_placeholder_cute.py` (kid's drawing: paper, ink lines, pencil scribbles, flowers;
   pitched-up sounds). Replace its lumps with SLADE as the real cute art comes in. Weapons 1-5
   (hands, slingshot, candy cane, bubble blower, super soaker) each with their own ammo.
@@ -117,8 +118,8 @@ game yet:
   lifts; monsters open doors they bump into (`Movers.cs`). Monsters remember where they last saw
   you, go there, and steer around walls and corners (`Monster.cs`). Throwables: G water balloon
   (splash damage), C glow stick (stuns monsters that see it, flashes you if you look at it).
-  Slips (`Slips.cs`): none on floors 1-3, rare on floor 4, more on floor 5 and constant while
-  its boss fights you, and on floor 6 the drawing is gone for good once the dean wakes up.
+  Slips (`Slips.cs`): none on floors 1-3, rare on floor 4, more on floor 5 and every few seconds while
+  its boss fights you, each long enough to see, and on floor 6 the drawing is gone for good once the dean wakes up.
   Bosses: floor 3 and floor 5 mini-bosses, the final boss on floor 6 (throws volleys of
   fireballs, gets faster at half health, beating it wins). The six floors, `floors.wad`.
 - **Missing:** our own art and sounds (everything above uses doom1.wad stand-ins and the

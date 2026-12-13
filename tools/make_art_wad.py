@@ -60,6 +60,20 @@ def main():
     out = os.path.join(ROOT, "art", "cute-art.wad")
     W.write_wad(out, lumps)
     print(f"wrote {out}: {len(images)} pictures, {len(textures)} textures, {len(sprites)} sprites")
+    # The real world's few extra sprites (art/things_real/, e.g. BOLTA0 = the
+    # crossbow's bolt, drawn by tools/placeholders/make_assets.py) go in
+    # art/real-art.wad, which the game loads on top of Doom's art.
+    folder = os.path.join(ROOT, "art", "things_real")
+    real = sorted(f for f in os.listdir(folder) if f.lower().endswith(".png")) if os.path.isdir(folder) else []
+    if real:
+        lumps = [("S_START", b"")]
+        for f in real:
+            img = Image.open(os.path.join(folder, f)).convert("RGBA")
+            lumps.append((os.path.splitext(f)[0].upper(), W.encode_picture(img, q, top=img.height // 2)))
+        lumps.append(("S_END", b""))
+        out = os.path.join(ROOT, "art", "real-art.wad")
+        W.write_wad(out, lumps)
+        print(f"wrote {out}: {len(real)} sprites")
 
 
 if __name__ == "__main__":

@@ -80,6 +80,9 @@ string FindOptional(string name) {
 WadReader layerOptional(string name, WadReader under) =>
   FindOptional(name) == null ? under : new WadReader(OpenWad(name), under);
 wad = layerOptional("art/placeholder/c2-real.wad", wad);
+// Real-world sprites Doom has no stand-in for (the crossbow's bolt), from
+// tools/make_art_wad.py.
+wad = layerOptional("art/real-art.wad", wad);
 // Our six floors (E1M1-E1M6), made by tools/make_floors.py. They replace the
 // shareware maps of the same names. Only on top of doom1.wad: the other WADs
 // keep their own maps.
@@ -521,6 +524,7 @@ void drawPixels() {
 // the window size or the PageUp/PageDown resolution. `px` converts Doom pixels
 // to window pixels, and everything is measured from `position` (the top-left
 // corner of the game image inside the letterbox bars).
+const float weaponScale = 0.6f;   // see drawWeaponAndHud
 void drawWeaponAndHud() {
   float px = canvas.Texture.Width * scale / 320;
 
@@ -545,19 +549,25 @@ void drawWeaponAndHud() {
   if (player.health <= 0) kick = 200;
   // C#: Vector2 is a pair of floats (X, Y); `+` adds both parts at once.
   // `2f` is a float literal: dividing by a plain `2` would round down (integer division).
+  // Weapon pictures are drawn on a 320 x 180 canvas, which at full size made
+  // them fill half the screen; weaponScale shrinks them to about Doom's size
+  // (its pistol is ~60 Doom pixels tall), still centered on the bottom edge.
   var spritePos = position + new Vector2(
-    (320 - sprite.Width) / 2f * px,      // centered left-to-right
-    (200 - sprite.Height + kick) * px);  // sitting on the bottom edge
-  Raylib.DrawTextureEx(sprite, spritePos, 0, px, Color.White);
+    (320 - sprite.Width * weaponScale) / 2f * px,      // centered left-to-right
+    (200 - sprite.Height * weaponScale + kick) * px);  // sitting on the bottom edge
+  Raylib.DrawTextureEx(sprite, spritePos, 0, px * weaponScale, Color.White);
 
   // HUD text: health bottom-left, ammo bottom-right.
   int fontSize = (int)(10 * px);
   int textY = (int)(position.Y + 186 * px);
   hudText($"HEALTH {player.health}", (int)(position.X + 6 * px), textY, fontSize);
-  // The weapon's name, then its ammo (melee weapons have none). The slingshot
-  // shows its ammo instead: candy, which is really crossbow bolts.
+  // The weapon's name, then its ammo (melee weapons have none), each in the
+  // world that's showing, so they change with V and with slips. The slingshot
+  // shows its ammo's name instead: candy, which is really crossbow bolts.
   var weapon = player.CurrentWeapon;
-  string label = weapon.ammoType == Player.AmmoType.Candy ? (Scene.cute ? "CANDY" : "BOLTS") : weapon.name;
+  var ammoName = Player.AmmoNames[(int)weapon.ammoType];
+  string label = weapon.ammoType == Player.AmmoType.Candy ? (Scene.cute ? ammoName.cute : ammoName.real)
+    : Scene.cute ? weapon.name : weapon.realName;
   string ammoText = weapon.ammoType == Player.AmmoType.None ? label : $"{label} {player.CurrentAmmo}";
   // MeasureText = how wide the text will be, so it can end 6 Doom pixels from the right edge.
   hudText(ammoText, (int)(position.X + 314 * px) - Raylib.MeasureText(ammoText, fontSize), textY, fontSize);
@@ -565,7 +575,10 @@ void drawWeaponAndHud() {
   hudText(xpText, (int)(position.X + 314 * px) - Raylib.MeasureText(xpText, fontSize), (int)(position.Y + 174 * px), fontSize);
   drawFace(position + new Vector2(92 * px, 186 * px), 9 * px);
   // Throwables, above health: water balloons and glow sticks.
-  string throwText = $"BALLOONS {player.ammo[(int)Player.AmmoType.Balloons]}  GLOW {player.ammo[(int)Player.AmmoType.GlowSticks]}";
+  var (balloons, glow) = (Player.AmmoNames[(int)Player.AmmoType.Balloons], Player.AmmoNames[(int)Player.AmmoType.GlowSticks]);
+  string throwText = Scene.cute
+    ? $"{balloons.cute} {player.ammo[(int)Player.AmmoType.Balloons]}  {glow.cute} {player.ammo[(int)Player.AmmoType.GlowSticks]}"
+    : $"{balloons.real} {player.ammo[(int)Player.AmmoType.Balloons]}  {glow.real} {player.ammo[(int)Player.AmmoType.GlowSticks]}";
   hudText(throwText, (int)(position.X + 6 * px), (int)(position.Y + 174 * px), fontSize);
 
   // Screen flashes: red when hurt (stronger for bigger hits), yellow on a pickup.

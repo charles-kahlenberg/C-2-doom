@@ -90,7 +90,7 @@ class Monster {
   int steerTimer;
   bool sawPlayer;  // could see you the last time it looked (every 4 frames)
 
-  // How tall monsters are, for projectile hits. ponytail: one height for all; Doom's barons are 64.
+  // How tall monsters are at least, for projectile hits (see HitHeight).
   public const double height = 56;
   // Frames between attacks (35 = 1 second); the final boss, once it's losing,
   // waits the shorter one. Each frame after that, a monster that can see you
@@ -129,6 +129,13 @@ class Monster {
   public double X => Body.x;
   public double Y => Body.y;
   public double Radius => kind.radius;
+  // What candy and hugs have to touch: the picture you see, not just the body
+  // used for bumping into walls. The bosses' pictures are much bigger than
+  // their bodies (64 wide and 80 tall against a 24 radius), so hits on their
+  // shoulders and heads used to fly straight through. Measured from the
+  // standing picture of whichever world is showing; never smaller than the body.
+  public double HitRadius => Math.Max(kind.radius, scene.Picture(walkAnim, 0).width * 0.42);
+  public double HitHeight => Math.Max(height, scene.Picture(walkAnim, 0).height);
   public double Floor => scene.sectors[Body.sectorIdx].floorHeight;
   public int SectorIdx => Body.sectorIdx;
   // A boss that's awake and fighting you (Slips.cs makes reality slip through).

@@ -25,6 +25,9 @@ class Projectile {
   bool fromPlayer;
   // The animation the 3D view shows (see Scene.Anim).
   public ThingType.DataEntry sprite;
+  // The picture in the real world when it's a different thing there (the
+  // crossbow's bolt); null = `sprite` in both. Scene.LinkThings picks.
+  public ThingType.DataEntry realSprite;
   // Frames left before it disappears on its own: 105 frames = 3 seconds.
   int life = 105;
 
@@ -84,7 +87,7 @@ class Projectile {
   bool HitsSomeone(Scene scene, Player player) {
     if (fromPlayer) {
       foreach (var monster in scene.monsters) {
-        if (!monster.Solid || !Touches(monster.X, monster.Y, monster.Radius, monster.Floor, Monster.height)) continue;
+        if (!monster.Solid || !Touches(monster.X, monster.Y, monster.HitRadius, monster.Floor, monster.HitHeight)) continue;
         monster.TakeDamage(damage, player);
         return true;
       }

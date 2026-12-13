@@ -40,10 +40,14 @@ partial class Renderer {
       double surfaceHeight = isCeiling ? sector.ceilingHeight : sector.floorHeight;
       double newHeight = renderer.player.height - surfaceHeight;
       var newTexture = isCeiling ? sector.ceilingTexture : sector.floorTexture;
-      if (texName == newTexture && height == newHeight && colormapIdx == sector.colormapIndex) return;
+      // The pixels too, not just the name: the same flat name has a real and a
+      // cute picture, and comparing names alone kept last frame's world's
+      // floor after V or a slip until the view crossed into another flat.
+      var newPixels = renderer.scene.flatTexs[newTexture];
+      if (texName == newTexture && texture == newPixels && height == newHeight && colormapIdx == sector.colormapIndex) return;
       AddColumn(0, 0, 0);
       texName = newTexture;
-      texture = renderer.scene.flatTexs[texName];
+      texture = newPixels;
       height = newHeight;
       colormapIdx = sector.colormapIndex;
       blockRenderer = null;

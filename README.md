@@ -33,9 +33,12 @@ Ultimate Doom Builder or SLADE and edit it there. To start on a floor: `dotnet r
 `art/textures/` (`CWALL1.png` is the wall), then run `python3 tools/make_art_wad.py` to pack them
 into `art/cute-art.wad`, which the game loads on top of the placeholders. Cute-world sprites go
 in `art/things/` under their Doom names (`SLPZA0.png` to `SLPZD0.png` are the sleeping Z's) and
-are packed the same way. Weapon views are
+are packed the same way. Real-world sprites that Doom doesn't have (the crossbow bolt,
+`BOLTA0.png`) go in `art/things_real/` and are packed into `art/real-art.wad`. Weapon views are
 `art/sprites/<weapon>/idle_0.png` plus `fire_0.png`, `fire_1.png` ... for a shot or swing, played
-in order (the candy cane hit has four).
+in order (the candy cane hit has four). The real-world versions go in `<weapon>_real/`, so the
+candy cane becomes a machete and the slingshot a crossbow. Weapons are drawn at 60% of the
+picture's size (`weaponScale` in `Program.cs`).
 
 ---
 
