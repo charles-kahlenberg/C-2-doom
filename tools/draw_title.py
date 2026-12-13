@@ -4,9 +4,10 @@
   art/title/title_real.png  (the same picture, grim)
 
 Both are 320x200, the game's screen. The kid with the glasses from the status
-bar face stands on a hill of rubble in the middle right, the school's guards,
-scientists, dogs and a creature climb up at him, and the logo sits on top. The
-left third is kept quiet for the menu (START GAME, SETTINGS, CREDITS), which
+bar face stands on a hill of rubble in the middle right, under a stormy sky,
+with the lab's dark glass tower behind on the left. Teachers, students,
+the lab's scientists, its dog and a creature climb up at him, and the logo sits on top. The
+bottom left is kept quiet for the menu (START GAME, SETTINGS, CREDITS), which
 the game draws over the picture.
 
 Repaint either PNG freely; the game just loads them. Re-running this script
@@ -71,6 +72,40 @@ def kid():
     p.append(stroke([(40, -2), (37, -8)], 1.4, (150, 90, 40), (60, 60, 64)))
     p.append(stroke([(40, -2), (43, -8)], 1.4, (150, 90, 40), (60, 60, 64)))
     p.append(ink([(37, -8), (40, -5), (43, -8)], .5, col=(200, 60, 60)))
+    return p
+
+
+def teacher(style, leg, face):
+    """A teacher from the school the lab runs: tweed or cardigan, glasses,
+    graying hair; holds a ruler up. Title-only, the game's sprites are
+    unchanged."""
+    looks = {
+        "tweed": dict(shirt=((170, 120, 80), (70, 58, 46)), pants=((110, 90, 70), (40, 36, 32)),
+                      hatcol=((150, 150, 150), (96, 92, 88)), tie=((60, 80, 170), (60, 20, 20))),
+        "cardigan": dict(shirt=((200, 90, 130), (74, 50, 56)), pants=((70, 70, 90), (34, 32, 36)),
+                         hatcol=((120, 70, 40), (60, 44, 34)), tie=None),
+    }[style]
+    figures.PEOPLE["teacher"] = dict(hat="hair", glasses=True, gun=None, w=1.05, h=1.0, blood=2, **looks)
+    p = figures.person("teacher", leg=leg, arms="up", face=face)
+    if style == "cardigan":   # a bun on top
+        p.append(ell(24, 2, 4, 3.5, *looks["hatcol"]))
+    p.append(rect(40, -6, 42.5, 8, (240, 210, 90), (120, 100, 60), ow=.8))   # a ruler
+    return p
+
+
+def student(style, leg, face):
+    """A student: school sweater or hoodie and a backpack. Title-only."""
+    looks = {
+        "sweater": dict(shirt=((200, 50, 50), (70, 30, 30)), pants=((200, 180, 130), (60, 56, 46)),
+                        hatcol=((60, 40, 30), (40, 30, 24))),
+        "hoodie": dict(shirt=((90, 160, 220), (48, 54, 64)), pants=((60, 70, 120), (32, 34, 42)),
+                       hatcol=((230, 190, 90), (110, 90, 50))),
+    }[style]
+    figures.PEOPLE["student"] = dict(hat="hair", gun=None, w=.9, h=1.0, blood=3, **looks)
+    p = figures.person("student", leg=leg, arms="up", face=face)
+    # backpack straps over the shoulders
+    for x in (18, 30):
+        p.append(stroke([(x, 23), (x, 36)], 1.4, (50, 50, 60), (24, 24, 26)))
     return p
 
 
@@ -142,29 +177,84 @@ def draw_logo(look, seed):
     return out.resize((out.width // ss, out.height // ss), Image.BOX)
 
 
-def scene():
+def facility(look):
+    """The lab: a made-up, nameless science company's tower, tall and angular
+    glass and steel with lit windows and red warning lights. Left of center,
+    behind the menu's top. Its windows and lights are ink strokes, so they're
+    picked per look here."""
+    cute = look == "cute"
+    p = []
+    glass = ((96, 104, 140), (26, 32, 42))
+    side = ((76, 82, 118), (18, 22, 30))
+    steel = ((60, 62, 80), (40, 44, 52))
+    # wings, then the tall middle with its cut corners, then a roof box and mast
+    p.append(poly([(0, 134), (0, 58), (10, 50), (24, 50), (24, 134)], *side))
+    p.append(poly([(80, 134), (80, 46), (94, 46), (106, 56), (106, 134)], *side))
+    p.append(poly([(22, 134), (22, 34), (36, 20), (66, 20), (80, 34), (80, 134)], *glass))
+    p.append(poly([(36, 20), (40, 12), (62, 12), (66, 20)], *steel))
+    p.append(stroke([(51, 12), (51, 0)], 1.2, (60, 62, 80), (70, 74, 82)))
+    # a heavy canopy over the entrance
+    p.append(rect(30, 116, 72, 121, *steel))
+    p.append(rect(40, 121, 62, 134, (255, 236, 150), (190, 210, 220), ow=.8))
+    # windows: rows of panes, some lit
+    rng = random.Random(11)
+    lit = (255, 230, 120) if cute else (170, 205, 225)
+    dim = (70, 76, 108) if cute else (34, 44, 56)
+    frame = (40, 40, 56) if cute else (8, 10, 14)
+
+    def panes(x0, x1, y0, y1, chance):
+        y = y0
+        while y < y1:
+            x = x0
+            while x + 3 <= x1:
+                p.append(ink([(x, y + 1.2), (x + 2.6, y + 1.2)], 2.2, col=lit if rng.random() < chance else dim))
+                x += 4
+            y += 4.5
+
+    panes(26, 76, 26, 114, .45)
+    panes(2.5, 22, 60, 130, .35)
+    panes(83, 104, 58, 130, .35)
+    # steel bands between floors on the tower and its cut corners
+    for y in range(34, 116, 9):
+        p.append(ink([(22, y), (80, y)], .7, col=frame))
+    p.append(ink([(36, 20), (22, 34), (22, 134)], 1.0, col=frame))
+    p.append(ink([(66, 20), (80, 34), (80, 134)], 1.0, col=frame))
+    # red warning lights: the corners, the mast and a few red glows inside
+    red = (230, 40, 40) if cute else (255, 50, 40)
+    for x, y in ((51, 0), (36, 20), (66, 20), (10, 50), (94, 46), (22, 34), (80, 34)):
+        p.append(dot(x, y, 1.3, col=red))
+    for x, y in ((31, 60), (62, 88), (12, 98), (90, 76), (46, 44)):
+        p.append(ink([(x, y), (x + 2.6, y)], 2.2, col=red))
+    if not cute:
+        # the lights' smeared reflections in the wet pavement
+        for x in range(4, 104, 5):
+            col = red if rng.random() < .2 else (60, 84, 100)
+            p.append(ink([(x, 136), (x + .5, 136 + rng.uniform(6, 16))], .8, col=col))
+    return p
+
+
+def scene(look):
     """Everything but the logo, back to front."""
     p = []
-    # sky: wide bands, sunset in cute, smoke and fire in real
-    bands = [((120, 170, 240), (44, 30, 30)), ((170, 150, 230), (70, 36, 26)),
-             ((250, 170, 120), (120, 50, 24)), ((255, 210, 120), (170, 80, 30))]
+    # stormy sky: dark bands with heavy clouds (purple-gray crayon in cute)
+    bands = [((120, 120, 165), (14, 16, 24)), ((140, 138, 180), (22, 24, 34)),
+             ((158, 150, 192), (32, 34, 46)), ((176, 166, 200), (44, 44, 56))]
     for i, (c, r) in enumerate(bands):
         y0, y1 = -4 + i * 30, 30 + i * 30
         p.append(rect(-4, y0, W + 4, y1 + 6, c, r, ow=0))
-    # a sun (cute) that reads as a fire glow in real
-    p.append(ell(250, 92, 26, 26, (255, 236, 110), (220, 120, 40), ow=1.2))
-    # far school building, a dark block with windows, left of center
-    p.append(poly([(-4, 128), (-4, 82), (40, 82), (40, 70), (70, 70), (70, 82), (118, 82), (118, 128)],
-                  (230, 170, 140), (58, 46, 40)))
-    p.append(poly([(48, 70), (55, 58), (62, 70)], (220, 80, 70), (40, 30, 28)))   # bell tower roof
-    for x in range(6, 112, 14):
-        for y in (90, 106):
-            p.append(rect(x, y, x + 8, y + 9, (255, 240, 160), (230, 150, 60), ow=.8))
+    rng = random.Random(21)
+    for _ in range(9):
+        x, y = rng.uniform(0, W), rng.uniform(4, 70)
+        p.append(ell(x, y, rng.uniform(22, 40), rng.uniform(7, 12), (186, 184, 204), (52, 54, 66), ow=.8))
+    # a lightning bolt over the hills
+    p.append(poly([(276, 30), (266, 62), (274, 62), (262, 96), (284, 56), (276, 56), (286, 30)],
+                  (255, 236, 90), (200, 210, 230), solid=True, ow=1))
     # mountains behind the hill
     p.append(poly([(100, 140), (150, 86), (180, 108), (215, 72), (262, 116), (300, 90), (330, 120), (330, 150), (100, 150)],
-                  (150, 120, 190), (54, 40, 40)))
-    # ground
-    p.append(rect(-4, 132, W + 4, H + 4, (120, 200, 100), (66, 52, 40), ow=0))
+                  (120, 104, 160), (30, 28, 34)))
+    p += facility(look)
+    # ground (wet black pavement in real)
+    p.append(rect(-4, 132, W + 4, H + 4, (110, 180, 100), (34, 34, 40), ow=0))
     # the hill the kid stands on, rubble in real
     p.append(poly([(120, 204), (150, 150), (182, 120), (205, 108), (230, 112), (258, 130), (290, 160), (325, 204)],
                   (170, 130, 80), (84, 64, 48)))
@@ -178,12 +268,12 @@ def scene():
     # the crowd climbing up (drawn before the kid)
     G = figures.person
     crowd = [
-        (G("guard", leg=.5, arms="up", face="mad"), .95, 142, 118, False),
+        (teacher("tweed", .5, "mad"), .95, 142, 118, False),
         (G("scientist", leg=-.4, arms="up", face="mad"), .9, 240, 112, True),
-        (G("guard", leg=-.3, arms="up", face="mad"), .95, 118, 150, False),
-        (G("heavy", leg=.2, arms="up", face="mad"), 1.1, 160, 140, False),
+        (student("sweater", -.3, "ow"), .85, 120, 156, False),
+        (teacher("cardigan", .2, "mad"), 1.05, 160, 142, False),
         (G("scientist", leg=.4, arms="up", face="ow"), .95, 266, 138, True),
-        (G("guard", leg=-.6, arms="up", face="mad"), 1.05, 228, 148, True),
+        (student("hoodie", -.6, "mad"), .9, 230, 152, True),
     ]
     for parts, s, x, y, flip in crowd:
         p += move(parts, s, x, y, flip)
@@ -197,22 +287,38 @@ def scene():
     return p
 
 
+def rain(img, look):
+    """Rain: thin pale streaks in real, little blue crayon dashes in cute."""
+    rng = random.Random(5)
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for _ in range(260 if look == "real" else 70):
+        x, y = rng.uniform(-20, W), rng.uniform(-10, H)
+        n = rng.uniform(5, 10) if look == "real" else 3
+        if look == "real":
+            d.line((x, y, x + n * .3, y + n), fill=(170, 180, 200, rng.randint(40, 90)), width=1)
+        else:
+            d.line((x, y, x + 1, y + n), fill=(80, 120, 220, 200), width=1)
+    img.alpha_composite(layer)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    parts = scene()
     for look in ("cute", "real"):
-        img = render(parts, (W, H), look, seed=7)
+        img = render(scene(look), (W, H), look, seed=7)
         bg = Image.new("RGBA", (W, H), (0, 0, 0, 255))
         bg.alpha_composite(img)
         img = bg
         logo = draw_logo(look, seed=3)
         img.alpha_composite(logo, ((W - logo.width) // 2 + 10, 4))
+        rain(img, look)
         if look == "real":
-            # darken the edges, the left side most (that's where the menu goes)
+            # darken the bottom left corner, where the menu goes
             shade = Image.new("L", (W, H), 0)
             d = ImageDraw.Draw(shade)
-            for x in range(W):
-                d.line((x, 0, x, H), fill=int(max(0, 110 - x * 1.0)))
+            for y in range(120, H):
+                for x in range(0, 140, 2):
+                    d.line((x, y, x + 1, y), fill=int(max(0, min(120, (y - 120) * 2.5 - x * .8))))
             img.paste((0, 0, 0, 255), (0, 0), shade)
         path = os.path.join(OUT, f"title_{look}.png")
         img.convert("RGB").save(path)

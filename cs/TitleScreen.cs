@@ -33,8 +33,8 @@ static class TitleScreen {
 
   static readonly string[] MainItems = ["START GAME", "SETTINGS", "CREDITS"];
   static readonly string[] SettingItems = ["MUSIC", "SOUND", "MOUSE", "BACK"];
-  const int MenuX = 24, MainY = 96, MainStep = 18, MainSize = 12;
-  const int SettingsY = 84, SettingsStep = 16, SettingsSize = 10, ValueX = 72;
+  const int MenuX = 24, MainY = 134, MainStep = 18, MainSize = 12;
+  const int SettingsY = 124, SettingsStep = 16, SettingsSize = 10, ValueX = 72;
 
   public static void Init(Func<string, string> findArt, Func<string, Texture2D> load) {
     cutePicture = findArt("title/title_cute.png") is string c ? load(c) : null;
