@@ -25,14 +25,22 @@ def P(kind, *a, col, **kw):
 # pose: leg = -1..1 (stride), arms = 'down' | 'aim' | 'throw0' | 'throw1' |
 # 'up', face = 'ok' | 'mad' | 'ow' | 'dead', flash = muzzle flash.
 PEOPLE = {
-    # guard: blue uniform and cap; cute holds a toy pop gun, real a pistol
-    "guard": dict(shirt=((70, 96, 200), (52, 58, 70)), pants=((56, 66, 140), (40, 44, 52)),
-                  hat="cap", hatcol=((40, 52, 130), (28, 30, 36)), badge=True,
-                  gun=((250, 140, 40), (30, 30, 32)), w=1.0, h=1.0, blood=2),
-    # heavy guard: bigger, green vest and helmet; cute a big cork gun
-    "heavy": dict(shirt=((90, 150, 80), (62, 70, 52)), pants=((70, 90, 60), (44, 46, 38)),
-                  hat="helmet", hatcol=((70, 120, 60), (50, 56, 44)), vest=((230, 200, 60), (40, 44, 34)),
-                  gun=((220, 60, 60), (28, 28, 30)), w=1.15, h=1.0, blood=3),
+    # student (POSS, the common enemy): school sweater and a backpack; cute
+    # holds a toy water pistol, real a pistol. Same look as on the title.
+    "student": dict(shirt=((200, 50, 50), (70, 30, 30)), pants=((200, 180, 130), (60, 56, 46)),
+                    hat="hair", hatcol=((60, 40, 30), (40, 30, 24)), straps=True,
+                    gun=((90, 210, 120), (30, 30, 32)), w=.9, h=1.0, blood=3),
+    "student_hoodie": dict(shirt=((90, 160, 220), (48, 54, 64)), pants=((60, 70, 120), (32, 34, 42)),
+                           hat="hair", hatcol=((230, 190, 90), (110, 90, 50)), straps=True,
+                           gun=((90, 210, 120), (30, 30, 32)), w=.9, h=1.0, blood=3),
+    # teacher (SPOS, the tougher one): tweed jacket, tie, glasses, graying
+    # hair, carries a ruler; cute a big cork gun, real a shotgun-dark gun.
+    "teacher": dict(shirt=((170, 120, 80), (70, 58, 46)), pants=((110, 90, 70), (40, 36, 32)),
+                    hat="hair", hatcol=((150, 150, 150), (96, 92, 88)), tie=((60, 80, 170), (60, 20, 20)),
+                    glasses=True, ruler=True, gun=((220, 60, 60), (28, 28, 30)), w=1.05, h=1.0, blood=2),
+    "teacher_cardigan": dict(shirt=((200, 90, 130), (74, 50, 56)), pants=((70, 70, 90), (34, 32, 36)),
+                             hat="hair", hatcol=((120, 70, 40), (60, 44, 34)), bun=True,
+                             glasses=True, ruler=True, gun=((220, 60, 60), (28, 28, 30)), w=1.05, h=1.0, blood=2),
     # scientist: lab coat, goggles, throws flasks
     "scientist": dict(shirt=((205, 235, 250), (170, 172, 160)), pants=((120, 110, 100), (60, 56, 50)),
                       hat="hair", hatcol=((150, 100, 60), (70, 56, 46)), goggles=True, coat=True,
@@ -76,6 +84,9 @@ def person(kind, leg=0.0, arms="down", face="ok", flash=False):
     if s.get("coat"):
         p.append(ink([(24, 24), (24, 44)], .6))
         p.append(P("rect", X(27), 28, X(31), 31, col=((240, 120, 160), (120, 110, 100))))  # pocket pen
+    if s.get("straps"):      # backpack straps over the shoulders
+        for x in (18, 30):
+            p.append(stroke([(x, 23), (x, 36)], 1.4, (50, 50, 60), (24, 24, 26)))
     # arms
     arm = shirt
     hand = SKIN
@@ -84,6 +95,8 @@ def person(kind, leg=0.0, arms="down", face="ok", flash=False):
         p += [P("poly", [(X(14), 24), (X(10), 26), (X(10), 40), (X(14), 40)], col=arm),
               P("poly", [(X(34), 24), (X(38), 26), (X(38), 40), (X(34), 40)], col=arm),
               P("ell", L + 2, 41, 2.6, 2.6, col=hand), P("ell", R - 2, 41, 2.6, 2.6, col=hand)]
+        if s.get("ruler"):    # held down by the side
+            p.append(P("rect", R - 3.2, 35, R - 0.7, 52, col=((240, 210, 90), (120, 100, 60)), ow=.8))
     elif arms == "aim":
         # both arms forward holding the gun at chest height (seen from the front)
         p += [P("poly", [(X(14), 24), (X(11), 27), (X(20), 34), (X(22), 31)], col=arm),
@@ -102,7 +115,9 @@ def person(kind, leg=0.0, arms="down", face="ok", flash=False):
         if hi:
             p += [P("poly", [(X(34), 26), (X(37), 23), (X(41), 8), (X(38), 7)], col=arm),
                   P("ell", X(40), 6, 2.8, 2.8, col=hand)]
-            if s.get("scroll"):
+            if s.get("ruler"):
+                p.append(P("rect", 40, -6, 42.5, 8, col=((240, 210, 90), (120, 100, 60)), ow=.8))
+            elif s.get("scroll"):
                 p.append(P("rect", X(38), -3 + 6, X(42), 6, col=((250, 240, 200), (200, 190, 160))))
             elif kind == "scientist":
                 p += _flask(X(40), 1, small=True)
@@ -121,6 +136,8 @@ def person(kind, leg=0.0, arms="down", face="ok", flash=False):
     elif hat == "hair":
         p += [P("ell", cx - 6, hy - 4, 3.5, 4, col=hc), P("ell", cx + 6, hy - 4, 3.5, 4, col=hc),
               P("ell", cx, hy - 7, 6, 3, col=hc)]
+        if s.get("bun"):
+            p.append(P("ell", cx, hy - 11, 4, 3.5, col=hc))
     elif hat == "mortarboard":
         p += [P("rect", cx - 6, hy - 9, cx + 6, hy - 4, col=hc),
               P("poly", [(cx - 12, hy - 9), (cx, hy - 13), (cx + 12, hy - 9), (cx, hy - 6)], col=hc),

@@ -14,7 +14,9 @@ art/textures_real/*.png  the real world's walls, packed into art/real-art.wad (R
 art/things/*.png         sprites, named as Doom names them (SLPZA0 = the Z's
                          over a sleeping monster, frames A-D; see
                          tools/draw_sleep_z.py; SLNGA0 = the slingshot lying
-                         on the floor, cut from the held slingshot picture)
+                         on the floor, cut from the held slingshot picture;
+                         POSS/SPOS = the student and teacher, written by
+                         tools/placeholders/make_assets.py)
 
 Each PNG becomes a wall patch and texture of the same name, plus the Doom
 texture names the floors use for that wall (STAND_IN below). Colors are
@@ -76,7 +78,8 @@ def main():
     # loads on top of Doom's art: BOLTA0 = the crossbow's bolt (drawn by
     # tools/placeholders/make_assets.py, centered because it flies), SLNGA0 =
     # the crossbow lying on the floor, FSZSW0 = the blood pile under a body,
-    # DEANN0/DEANO0 = the dean's last death frames without a pool baked in.
+    # DEANN0/DEANO0 = the dean's last death frames without a pool baked in,
+    # POSS/SPOS = the student and teacher in place of Doom's zombiemen.
     folder = os.path.join(ROOT, "art", "things_real")
     real = sorted(f for f in os.listdir(folder) if f.lower().endswith(".png")) if os.path.isdir(folder) else []
     if real:

@@ -9,7 +9,7 @@ Writes (all of it generated, none of it final art):
   art/placeholder/c2-cute.wad     sprites, sounds, walls, flats for the cute world (over cute.wad)
   art/placeholder/c2-real.wad     the same sprites in the real look (over doom1.wad)
 
-The WADs reuse Doom's lump names (POSS = guard, TROO = scientist, ...), so the
+The WADs reuse Doom's lump names (POSS = student, SPOS = teacher, TROO = scientist, ...), so the
 game layers them on top without code changes. Every monster frame is
 single-angle (the X0 names), which makes the game draw one picture from every
 side. Run from the repo root. Needs Python 3, Pillow and numpy.
@@ -140,8 +140,8 @@ def dean_frames(look, seed):
 def monster_sprites(look):
     sprites = {}
     for prefix, frames in (
-            ("POSS", people_frames("guard", look, 100, "gun", 2, 5)),
-            ("SPOS", people_frames("heavy", look, 200, "gun", 2, 5)),
+            ("POSS", people_frames("student", look, 100, "gun", 2, 5)),
+            ("SPOS", people_frames("teacher", look, 200, "gun", 2, 5)),
             ("TROO", people_frames("scientist", look, 300, "throw", 3, 5)),
             ("SARG", dog_frames(look, 400)),
             ("BOSS", creature_frames(look, 500)),
@@ -553,7 +553,7 @@ def main():
     sheets = {}
 
     sprites = {look: monster_sprites(look) for look in LOOKS}
-    groups = {"POSS": "guard", "SPOS": "heavyguard", "TROO": "scientist", "SARG": "dog", "BOSS": "creature",
+    groups = {"POSS": "student", "SPOS": "teacher", "TROO": "scientist", "SARG": "dog", "BOSS": "creature",
               "DEAN": "dean", "BAL1": "flask", "BAL7": "slime", "BON1": "candy",
               "BUBL": "bubble", "DROP": "drop"}
     for look in LOOKS:
@@ -589,6 +589,15 @@ def main():
     things_real = os.path.join(ROOT, "art", "things_real")
     os.makedirs(things_real, exist_ok=True)
     bolt_sprite().save(os.path.join(things_real, "BOLTA0.png"))
+    # The student (POSS) and teacher (SPOS) also go to art/things/ and
+    # art/things_real/, packed by tools/make_art_wad.py into the committed
+    # art/cute-art.wad and art/real-art.wad. So they show without running this
+    # script, and in the real world they replace Doom's own zombiemen.
+    things = os.path.join(ROOT, "art", "things")
+    for look, folder in (("cute", things), ("real", things_real)):
+        for name, img in sprites[look].items():
+            if name[:4] in ("POSS", "SPOS"):
+                img.save(os.path.join(folder, name + ".png"))
 
     sounds = SOUNDS()
     for name, s in sounds.items():

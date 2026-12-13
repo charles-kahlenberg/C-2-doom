@@ -56,17 +56,19 @@ built with `python3 tools/make_floors.py --png` (needs the `zdbsp` node builder 
 which also writes the top-down sketches in `design/floors/`. You can also open `floors.wad` in
 Ultimate Doom Builder or SLADE and edit it there. To start on a floor: `dotnet run -- 0 E1M3`.
 
-**Art:** the real world keeps Doom's own sprites, doors, steps and floors; the placeholder `c2-real.wad`
-only adds what Doom has no picture for. Its walls are ours, in `art/textures_real/`: `W12.png` in the
+**Art:** the real world keeps Doom's own sprites, doors, steps and floors, except the two enemies Doom
+shows as zombiemen: the student (POSS) and the teacher (SPOS) are ours in both worlds, the same people
+as on the title screen. The placeholder `c2-real.wad` only adds what Doom has no picture for. Its walls are ours, in `art/textures_real/`: `W12.png` in the
 rooms, `GREEN_04.png` in the corridors and `ROCK_01.png` in the tall halls and dark rooms (the table
 `REAL_STAND_IN` in `tools/make_art_wad.py` says which Doom texture each one replaces). Bodies in the
 real world lie on a separate blood pile, `art/things_real/FSZSW0.png`. Finished cute-world walls go in
 `art/textures/` (`CWALL1.png` is the wall), then run `python3 tools/make_art_wad.py` to pack them
 into `art/cute-art.wad`, which the game loads on top of the placeholders. Cute-world sprites go
 in `art/things/` under their Doom names (`SLPZA0.png` to `SLPZD0.png` are the sleeping Z's) and
-are packed the same way. Real-world sprites that Doom doesn't have (the crossbow bolt
-`BOLTA0.png`, the crossbow pickup `SLNGA0.png`, the blood pile) go in `art/things_real/` and are packed
-into `art/real-art.wad`, with the real walls. Weapon views are
+are packed the same way. Real-world sprites (the crossbow bolt
+`BOLTA0.png`, the crossbow pickup `SLNGA0.png`, the blood pile, the student and teacher frames) go in
+`art/things_real/` and are packed into `art/real-art.wad`, with the real walls. The student and teacher
+frames in `art/things/` and `art/things_real/` are written by `tools/placeholders/make_assets.py`. Weapon views are
 `art/sprites/<weapon>/idle_0.png` plus `fire_0.png`, `fire_1.png` ... for a shot or swing, played
 in order (the candy cane hit has four, the slingshot shot has three: the pouch flung forward as the candy
 leaves, the bands snapping back through the fork, then the bands hanging slack). The real-world versions go in `<weapon>_real/`, so the

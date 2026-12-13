@@ -78,36 +78,17 @@ def kid():
 
 def teacher(style, leg, face):
     """A teacher from the school the lab runs: tweed or cardigan, glasses,
-    graying hair; holds a ruler up. Title-only, the game's sprites are
-    unchanged."""
-    looks = {
-        "tweed": dict(shirt=((170, 120, 80), (70, 58, 46)), pants=((110, 90, 70), (40, 36, 32)),
-                      hatcol=((150, 150, 150), (96, 92, 88)), tie=((60, 80, 170), (60, 20, 20))),
-        "cardigan": dict(shirt=((200, 90, 130), (74, 50, 56)), pants=((70, 70, 90), (34, 32, 36)),
-                         hatcol=((120, 70, 40), (60, 44, 34)), tie=None),
-    }[style]
-    figures.PEOPLE["teacher"] = dict(hat="hair", glasses=True, gun=None, w=1.05, h=1.0, blood=2, **looks)
-    p = figures.person("teacher", leg=leg, arms="up", face=face)
-    if style == "cardigan":   # a bun on top
-        p.append(ell(24, 2, 4, 3.5, *looks["hatcol"]))
-    p.append(rect(40, -6, 42.5, 8, (240, 210, 90), (120, 100, 60), ow=.8))   # a ruler
-    return p
+    holds a ruler up. The same figure is the game's teacher enemy
+    (figures.PEOPLE)."""
+    kind = "teacher" if style == "tweed" else "teacher_cardigan"
+    return figures.person(kind, leg=leg, arms="up", face=face)
 
 
 def student(style, leg, face):
-    """A student: school sweater or hoodie and a backpack. Title-only."""
-    looks = {
-        "sweater": dict(shirt=((200, 50, 50), (70, 30, 30)), pants=((200, 180, 130), (60, 56, 46)),
-                        hatcol=((60, 40, 30), (40, 30, 24))),
-        "hoodie": dict(shirt=((90, 160, 220), (48, 54, 64)), pants=((60, 70, 120), (32, 34, 42)),
-                       hatcol=((230, 190, 90), (110, 90, 50))),
-    }[style]
-    figures.PEOPLE["student"] = dict(hat="hair", gun=None, w=.9, h=1.0, blood=3, **looks)
-    p = figures.person("student", leg=leg, arms="up", face=face)
-    # backpack straps over the shoulders
-    for x in (18, 30):
-        p.append(stroke([(x, 23), (x, 36)], 1.4, (50, 50, 60), (24, 24, 26)))
-    return p
+    """A student: school sweater or hoodie and a backpack. The same figure is
+    the game's student enemy (figures.PEOPLE)."""
+    kind = "student" if style == "sweater" else "student_hoodie"
+    return figures.person(kind, leg=leg, arms="up", face=face)
 
 
 def logo_mask(text, size, scale):

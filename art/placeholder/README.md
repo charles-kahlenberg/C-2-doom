@@ -5,14 +5,16 @@ Everything in this folder is a stand-in, made by `tools/placeholders/make_assets
 so it's ours to use, and none of it is meant to ship.
 
 - `c2-cute.wad` is loaded on top of `cute.wad` automatically (the cute world, V). It replaces Doom's sprites,
-  sounds and a few E1 wall and floor textures by name: guard = POSS, heavy guard = SPOS,
+  sounds and a few E1 wall and floor textures by name: student = POSS, teacher = SPOS,
   scientist = TROO, experiment dog = SARG, floor 3 creature = BOSS, dean = DEAN (not wired
   in yet), flask = BAL1, slime = BAL7, candy = BON1, bubble = BUBL, water drop = DROP.
   Pickups: juice box = STIM, lunchbox = MEDI, candy bag/jar = CLIP/AMMO, soap = SHEL/SBOX,
   water = CELL/CELP, balloons = ROCK/BROK, backpack = BPAK, weapons = SHOT/MGUN/LAUN/CSAW/PLAS.
 - `c2-real.wad` has the same sprites in the gritty look. The real world keeps Doom's own sprites, so
   the game only takes from it what doom1.wad has no picture for (the dean, bubbles, water drops,
-  water pickups). Both WADs are gitignored: run the script once after cloning. Without them weapons
+  water pickups). The student and teacher are the exception: the script also writes their frames to
+  `art/things/` and `art/things_real/`, packed into the committed `art/cute-art.wad` and
+  `art/real-art.wad`, so they show in both worlds without running it. Both WADs are gitignored: run the script once after cloning. Without them weapons
   4 and 5 shoot Doom's health bonus sprite.
 - `sprites/<thing>/` and `sprites/<thing>_real/` are the same pictures as PNGs.
   Weapon views are `sprites/<weapon>/idle_0.png` and `fire_0.png` at 320x180.
