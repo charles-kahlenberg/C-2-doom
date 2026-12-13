@@ -49,9 +49,9 @@ one.
 | Floor | Purpose | New weapon | Boss | Slips |
 |---|---|---|---|---|
 | 1 | Tutorial. Your cell opens; you **hug** the guard (melee) and take his **candy slingshot**. Learn movement and shooting. Easy enemies. | Candy slingshot | — | none |
-| 2 | More enemies. | Bubble blower | — | none |
-| 3 | Harder. | (candy cane?) | **Mini-boss:** a horrible creature that's clearly out of place, another of the facility's experiments. First crack in the illusion. | none (the boss is the crack) |
-| 4 | Hordes. | Giant Super Soaker (big gun) at the start of floor 4 or 5 | — | start, rare |
+| 2 | More enemies. | Bubble blower | — | start, rare |
+| 3 | Harder. | (candy cane?) | **Mini-boss:** a horrible creature that's clearly out of place, another of the facility's experiments. First crack in the illusion. | some (the boss is the big crack) |
+| 4 | Hordes. | Giant Super Soaker (big gun) at the start of floor 4 or 5 | — | more |
 | 5 | | | Mini-boss, with lots of slips during the fight | more |
 | 6 | The realization. Full gruesome fight. | — | **Final boss** | reality |
 
@@ -118,7 +118,7 @@ game yet:
   lifts; monsters open doors they bump into (`Movers.cs`). Monsters remember where they last saw
   you, go there, and steer around walls and corners (`Monster.cs`). Throwables: G water balloon
   (splash damage), C glow stick (stuns monsters that see it, flashes you if you look at it).
-  Slips (`Slips.cs`): none on floors 1-3, rare on floor 4, more on floor 5 and every few seconds while
+  Slips (`Slips.cs`): none on floor 1, rare on floor 2, more often on each floor after, every few seconds while
   its boss fights you, each long enough to see, and on floor 6 the drawing is gone for good once the dean wakes up.
   Bosses: floor 3 and floor 5 mini-bosses, the final boss on floor 6 (throws volleys of
   fireballs, gets faster at half health, beating it wins). The six floors, `floors.wad`.

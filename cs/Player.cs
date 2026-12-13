@@ -81,7 +81,7 @@ class Player {
   public static readonly Weapon[] Weapons = [
     new("HANDS",         "FISTS",    "hands",        AmmoType.None,    15, true,  10, 20, 0,  1, null,   null,   "DSPUNCH"),
     new("SLINGSHOT",     "CROSSBOW", "slingshot",    AmmoType.Candy,   12, false, 10, 20, 32, 1, "BON1", "ABCD", "DSPISTOL", realSprite: "BOLT"),
-    new("CANDY CANE",    "MACHETE",  "candycane",    AmmoType.None,    12, true,  25, 45, 0,  1, null,   null,   "DSCANE"),
+    new("CANDY CANE",    "MACHETE",  "candycane",    AmmoType.None,     8, true,  25, 45, 0,  1, null,   null,   "DSCANE"),
     new("BUBBLE BLOWER", "SMG",      "bubbleblower", AmmoType.Bubbles,  4, false,  4,  8, 14, 1, "BUBL", "AB",   "DSBUBBLE"),
     new("SUPER SOAKER",  "SHOTGUN",  "supersoaker",  AmmoType.Water,   20, false,  5, 10, 18, 5, "DROP", "A",    "DSSQUIRT"),
   ];

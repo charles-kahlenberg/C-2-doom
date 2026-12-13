@@ -55,13 +55,14 @@ class Monster {
   // Doom thing type number → kind. The numbers are what map editors place.
   // Health and speed roughly follow Doom's own monsters. Damage is lower than
   // Doom's, since you have no armor and candy for a gun: before the Dec 2026
-  // rebalance it was 15, 15 (x3 pellets), 24, 40, 48, 48 and 56.
+  // rebalance it was 15, 15 (x3 pellets), 24, 40, 48, 48 and 56. The dog had
+  // 150 health until Dec 13, now 80 (two or three candy cane hits).
   public static Dictionary<int, Kind> Kinds = new() {
     [3004] = new("POSS", "EF",  "G", "HIJKL",   20,   2,   20, 200, Attack.Shot,      8, 0, "DSPOSIT1", "DSPISTOL", "DSPOPAIN", "DSPODTH1"),
     [9]    = new("SPOS", "EF",  "G", "HIJKL",   30,   2,   20, 170, Attack.Shot,      6, 0, "DSPOSIT2", "DSSHOTGN", "DSPOPAIN", "DSPODTH2", volley: 3),
     [3001] = new("TROO", "EFG", "H", "IJKLM",   60,   2.7, 20, 200, Attack.Fireball, 16, 0, "DSBGSIT1", "DSFIRSHT", "DSPOPAIN", "DSBGDTH1"),
-    [3002] = new("SARG", "EFG", "H", "IJKLMN", 150,   5,   30, 180, Attack.Melee,    25, 0, "DSSGTSIT", "DSSGTATK", "DSDMPAIN", "DSSGTDTH"),
-    [58]   = new("SARG", "EFG", "H", "IJKLMN", 150,   5,   30, 180, Attack.Melee,    25, 0, "DSSGTSIT", "DSSGTATK", "DSDMPAIN", "DSSGTDTH"),
+    [3002] = new("SARG", "EFG", "H", "IJKLMN",  80,   5,   30, 180, Attack.Melee,    25, 0, "DSSGTSIT", "DSSGTATK", "DSDMPAIN", "DSSGTDTH"),
+    [58]   = new("SARG", "EFG", "H", "IJKLMN",  80,   5,   30, 180, Attack.Melee,    25, 0, "DSSGTSIT", "DSSGTATK", "DSDMPAIN", "DSSGTDTH"),
     // Bosses. 3003 = floor 3's creature (Doom's baron), 69 = floor 5's (Doom's
     // hell knight number, same pictures, angrier), 16 = the dean (Doom's
     // cyberdemon number), who wins you the game.

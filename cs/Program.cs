@@ -282,7 +282,7 @@ while (!Raylib.WindowShouldClose()) {
     brighten = !brighten;
   }
   if (Raylib.IsKeyPressed(KeyboardKey.V)) {
-    // Swap every texture, sprite and sound: real ↔ cute. On floors 4-6 the
+    // Swap every texture, sprite and sound: real ↔ cute. On floors 2-6 the
     // real world still slips through now and then (see Slips.cs).
     Slips.chosenCute = !Slips.chosenCute;
   }
@@ -386,7 +386,7 @@ while (!Raylib.WindowShouldClose()) {
   //   3. valid new map name                  → load that map, new player
   // A normal frame updates the map (doors, flickering lights), then the player
   // (movement), then the renderers (resolution/thread changes).
-  // The real world showing through the drawing, floors 4-6 (Slips.cs).
+  // The real world showing through the drawing, floors 2-6 (Slips.cs).
   Slips.Update(ourFloors ? mapName[3] - '0' : 0, scene);
   palette = brighten && !Scene.cute ? overbrightPalette : normalPalette;
   if (newMapName.Length < mapName.Length) {
