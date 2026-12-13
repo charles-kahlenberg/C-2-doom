@@ -67,6 +67,12 @@ class Scene {
   // ponytail: at most 64 projectiles are drawn at once; raise it if a fight ever needs more.
   public int mapThingCount;
   const int projectileSlots = 64;
+  // After the projectile slots: Z's over sleeping monsters in the cute world.
+  // ponytail: at most 48 sleepers show their Z's at once.
+  const int sleepSlots = 48;
+  // The Z's animation (SLPZ in art/cute-art.wad, cute world only), or null if
+  // that art isn't there.
+  ThingType.DataEntry sleepAnim;
   public static ShortString NO_TEXTURE = "-";
   public static ShortString SKY_TEXTURE = "F_SKY1";
   // Sins[a] = sin(a degrees), precomputed once. Has 450 entries so that
@@ -185,7 +191,8 @@ class Scene {
     // renderer can draw them like any other sprite (see LinkThings).
     mapThingCount = things.Length;
     movers = new Movers(this);
-    Array.Resize(ref things, mapThingCount + projectileSlots);
+    Array.Resize(ref things, mapThingCount + projectileSlots + sleepSlots);
+    if (cuteArt.wad.HasSprite("SLPZA0")) sleepAnim = ThingType.Frames(cuteArt.wad, "SLPZ", "ABCD");
     LinkThings();
     // Load every wall texture this map uses (plus every frame of animated ones).
     // Line type 48 = a wall that scrolls sideways.
@@ -297,6 +304,23 @@ class Scene {
       (slot.x, slot.y, slot.z, slot.hasZ, slot.anim) = (p.x, p.y, p.z, true, p.sprite);
       slot.animFrame = frameCount / 4 % p.sprite.sprites.Length;
     }
+    // In the cute world defeated monsters are only asleep: Z's float over
+    // each one, bobbing a little. Each sleeper starts at its own point in the
+    // animation so a room full of them doesn't snore in step.
+    int sleeper = 0;
+    for (int i = 0; i < sleepSlots; i++) {
+      ref var slot = ref things[mapThingCount + projectileSlots + i];
+      slot.hidden = true;
+      if (!cute || sleepAnim == null) continue;
+      while (sleeper < monsters.Count && !monsters[sleeper].Asleep) sleeper++;
+      if (sleeper >= monsters.Count) continue;
+      var m = monsters[sleeper];
+      int t = frameCount + sleeper * 23;
+      (slot.x, slot.y, slot.hasZ, slot.anim, slot.hidden) = (m.X, m.Y, true, sleepAnim, false);
+      slot.z = m.Floor + 70 + 3 * Sins[t * 4 % 360];
+      slot.animFrame = t / 12 % sleepAnim.sprites.Length;
+      sleeper++;
+    }
     for (int i = 0; i < things.Length; i++) {
       ref var thing = ref things[i];
       if (thing.hidden) continue;
@@ -343,8 +367,11 @@ class Scene {
       foreach (var (spriteName, _) in spritesForAngle) {
         if (spriteName.value == 0) continue;   // an angle with no picture
         if (!real.sprites.ContainsKey(spriteName)) {
-          real.sprites[spriteName] = real.wad.ReadSprite(spriteName);
-          cuteArt.sprites[spriteName] = cuteArt.wad.ReadSprite(spriteName);
+          // A picture only one world has (the Z's are cute-only) stands in
+          // for itself in the other, so a missing lump never crashes a frame.
+          var picture = real.wad.HasSprite(spriteName) ? real.wad.ReadSprite(spriteName) : cuteArt.wad.ReadSprite(spriteName);
+          real.sprites[spriteName] = picture;
+          cuteArt.sprites[spriteName] = cuteArt.wad.HasSprite(spriteName) ? cuteArt.wad.ReadSprite(spriteName) : picture;
         }
         // The wider of the two looks, so neither gets cut off at a BSP edge.
         radius = Math.Max(radius, Math.Max(real.sprites[spriteName].width, cuteArt.sprites[spriteName].width));

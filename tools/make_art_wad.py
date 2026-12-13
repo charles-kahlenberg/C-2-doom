@@ -8,6 +8,9 @@ repo root after adding or changing a PNG in art/textures/:
 
 art/textures/CWALL1.png  the room wall (also used for corridors until there is a CWALL2.png)
 art/textures/CWALL2.png  the corridor wall (optional)
+art/things/*.png         sprites, named as Doom names them (SLPZA0 = the Z's
+                         over a sleeping monster, frames A-D; see
+                         tools/draw_sleep_z.py)
 
 Each PNG becomes a wall patch and texture of the same name, plus the Doom
 texture names the floors use for that wall (STAND_IN below). Colors are
@@ -38,6 +41,14 @@ def main():
     for name, img in images.items():
         lumps.append((name, W.encode_picture(img, q, left=0, top=0)))
     lumps.append(("P_END", b""))
+    things = os.path.join(ROOT, "art", "things")
+    sprites = sorted(f for f in os.listdir(things) if f.lower().endswith(".png")) if os.path.isdir(things) else []
+    if sprites:
+        lumps.append(("S_START", b""))
+        for f in sprites:
+            img = Image.open(os.path.join(things, f)).convert("RGBA")
+            lumps.append((os.path.splitext(f)[0].upper(), W.encode_picture(img, q)))
+        lumps.append(("S_END", b""))
     textures = [(name, img.width, img.height, [(name, 0, 0)]) for name, img in images.items()]
     for doom_name, ours in STAND_IN.items():
         pick = next((o for o in ours if o in images), None)
@@ -48,7 +59,7 @@ def main():
     lumps += [("PNAMES", pnames), ("TEXTURE1", tex1)]
     out = os.path.join(ROOT, "art", "cute-art.wad")
     W.write_wad(out, lumps)
-    print(f"wrote {out}: {len(images)} pictures, {len(textures)} textures")
+    print(f"wrote {out}: {len(images)} pictures, {len(textures)} textures, {len(sprites)} sprites")
 
 
 if __name__ == "__main__":

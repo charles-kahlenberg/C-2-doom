@@ -19,10 +19,13 @@
 // ============================================================================
 class Monster {
   // How each kind of monster attacks.
-  //   Hitscan  — a gun: instant hit (or miss), no projectile
+  //   Hitscan  — a gun: instant hit (or miss), no projectile. Nothing uses it
+  //              any more: you can't dodge it, so the guards got Shot instead.
+  //   Shot     — the guards' guns: a slow shot you can see and sidestep
+  //              (you run at 15, a shot flies at 9), never a melee hit
   //   Fireball — throws a projectile; claws you instead when you're close
   //   Melee    — can only hit you up close
-  public enum Attack { Hitscan, Fireball, Melee }
+  public enum Attack { Hitscan, Shot, Fireball, Melee }
 
   // Everything that makes one kind of monster different from another.
   // C#: a `record` is a class made for holding data. The list in parentheses
@@ -34,7 +37,8 @@ class Monster {
   //   painChance     — out of 256: how likely a hit makes it flinch
   //   damage         — the most one hit does (the least is damage / 8)
   //   shots          — bullets per hitscan attack
-  //   volley         — fireballs per attack, fanned out (bosses throw several)
+  //   volley         — shots or fireballs per attack, fanned out (the shotgun
+  //                    guard fires 3, bosses throw several)
   //   boss           — a boss: bigger fireballs, stunned for half as long, and
   //                    its fight makes reality slip through (Slips.cs)
   //   final          — the last boss: beating it wins the game
@@ -49,19 +53,21 @@ class Monster {
     int volley = 1, bool boss = false, bool final = false, string fallbackSprite = null
   );
   // Doom thing type number → kind. The numbers are what map editors place.
-  // Health, speed and damage roughly follow Doom's own monsters.
+  // Health and speed roughly follow Doom's own monsters. Damage is lower than
+  // Doom's, since you have no armor and candy for a gun: before the Dec 2026
+  // rebalance it was 15, 15 (x3 pellets), 24, 40, 48, 48 and 56.
   public static Dictionary<int, Kind> Kinds = new() {
-    [3004] = new("POSS", "EF",  "G", "HIJKL",   20,   2,   20, 200, Attack.Hitscan,  15, 1, "DSPOSIT1", "DSPISTOL", "DSPOPAIN", "DSPODTH1"),
-    [9]    = new("SPOS", "EF",  "G", "HIJKL",   30,   2,   20, 170, Attack.Hitscan,  15, 3, "DSPOSIT2", "DSSHOTGN", "DSPOPAIN", "DSPODTH2"),
-    [3001] = new("TROO", "EFG", "H", "IJKLM",   60,   2.7, 20, 200, Attack.Fireball, 24, 0, "DSBGSIT1", "DSFIRSHT", "DSPOPAIN", "DSBGDTH1"),
-    [3002] = new("SARG", "EFG", "H", "IJKLMN", 150,   5,   30, 180, Attack.Melee,    40, 0, "DSSGTSIT", "DSSGTATK", "DSDMPAIN", "DSSGTDTH"),
-    [58]   = new("SARG", "EFG", "H", "IJKLMN", 150,   5,   30, 180, Attack.Melee,    40, 0, "DSSGTSIT", "DSSGTATK", "DSDMPAIN", "DSSGTDTH"),
+    [3004] = new("POSS", "EF",  "G", "HIJKL",   20,   2,   20, 200, Attack.Shot,      8, 0, "DSPOSIT1", "DSPISTOL", "DSPOPAIN", "DSPODTH1"),
+    [9]    = new("SPOS", "EF",  "G", "HIJKL",   30,   2,   20, 170, Attack.Shot,      6, 0, "DSPOSIT2", "DSSHOTGN", "DSPOPAIN", "DSPODTH2", volley: 3),
+    [3001] = new("TROO", "EFG", "H", "IJKLM",   60,   2.7, 20, 200, Attack.Fireball, 16, 0, "DSBGSIT1", "DSFIRSHT", "DSPOPAIN", "DSBGDTH1"),
+    [3002] = new("SARG", "EFG", "H", "IJKLMN", 150,   5,   30, 180, Attack.Melee,    25, 0, "DSSGTSIT", "DSSGTATK", "DSDMPAIN", "DSSGTDTH"),
+    [58]   = new("SARG", "EFG", "H", "IJKLMN", 150,   5,   30, 180, Attack.Melee,    25, 0, "DSSGTSIT", "DSSGTATK", "DSDMPAIN", "DSSGTDTH"),
     // Bosses. 3003 = floor 3's creature (Doom's baron), 69 = floor 5's (Doom's
     // hell knight number, same pictures, angrier), 16 = the dean (Doom's
     // cyberdemon number), who wins you the game.
-    [3003] = new("BOSS", "EFG", "H", "IJKLMNO",  600, 2.5, 24,  50, Attack.Fireball, 48, 0, "DSBRSSIT", "DSFIRSHT", "DSDMPAIN", "DSBRSDTH", boss: true),
-    [69]   = new("BOSS", "EFG", "H", "IJKLMNO",  900, 3.5, 24,  40, Attack.Fireball, 48, 0, "DSBRSSIT", "DSFIRSHT", "DSDMPAIN", "DSBRSDTH", volley: 3, boss: true),
-    [16]   = new("DEAN", "EFG", "H", "IJKLMNO", 2000, 3,   30,  20, Attack.Fireball, 56, 0, "DSBRSSIT", "DSFIRSHT", "DSDMPAIN", "DSBRSDTH", volley: 5, boss: true, final: true, fallbackSprite: "BOSS"),
+    [3003] = new("BOSS", "EFG", "H", "IJKLMNO",  600, 2.5, 24,  50, Attack.Fireball, 30, 0, "DSBRSSIT", "DSFIRSHT", "DSDMPAIN", "DSBRSDTH", boss: true),
+    [69]   = new("BOSS", "EFG", "H", "IJKLMNO",  900, 3.5, 24,  40, Attack.Fireball, 30, 0, "DSBRSSIT", "DSFIRSHT", "DSDMPAIN", "DSBRSDTH", volley: 3, boss: true),
+    [16]   = new("DEAN", "EFG", "H", "IJKLMNO", 2000, 3,   30,  20, Attack.Fireball, 36, 0, "DSBRSSIT", "DSFIRSHT", "DSDMPAIN", "DSBRSDTH", volley: 5, boss: true, final: true, fallbackSprite: "BOSS"),
   };
 
   // C#: an enum is a list of named values. `State.Idle` reads better than "0".
@@ -86,6 +92,13 @@ class Monster {
 
   // How tall monsters are, for projectile hits. ponytail: one height for all; Doom's barons are 64.
   public const double height = 56;
+  // Frames between attacks (35 = 1 second); the final boss, once it's losing,
+  // waits the shorter one. Each frame after that, a monster that can see you
+  // shoots with a chance of 1 in shootChance. (Before: 35, 18 and 32.)
+  const int attackCooldown = 50, angryCooldown = 30, shootChance = 40;
+  // How fast monsters' shots fly, map units per frame (you run at 15).
+  // (Before: fireballs 10, boss fireballs 15, guards hit instantly.)
+  const double shotSpeed = 9, fireballSpeed = 8, bossFireballSpeed = 11;
   // Map units: you have to be this close to claw or be hugged.
   public const double meleeRange = 64;
 
@@ -123,6 +136,9 @@ class Monster {
   public bool IsFinalBoss => kind.final;
   // Dead monsters are corpses: you walk over them and candy flies through.
   public bool Solid => state != State.Dead;
+  // Done falling over: in the cute world it's asleep, and Scene.LinkThings
+  // floats Z's over it.
+  public bool Asleep => state == State.Dead && timer >= deathAnim.sprites.Length * 5;
 
   void SetState(State newState) {
     state = newState;
@@ -189,8 +205,8 @@ class Monster {
         // Attack? Up close, anything that can claw does. Further away, ranged
         // monsters shoot now and then (1 in 32 frames) if they can see you.
         if (cooldown == 0) {
-          bool close = dist < meleeRange + Player.radius && kind.attack != Attack.Hitscan;
-          bool shoot = kind.attack != Attack.Melee && Random.Shared.Next(32) == 0 &&
+          bool close = dist < meleeRange + Player.radius && kind.attack is Attack.Fireball or Attack.Melee;
+          bool shoot = kind.attack != Attack.Melee && Random.Shared.Next(shootChance) == 0 &&
             scene.CanSee(body.x, body.y, eyes, player.x, player.y, player.height);
           if (close || shoot) SetState(State.Attack);
         }
@@ -203,9 +219,8 @@ class Monster {
         body.animFrame = Math.Min(timer * attackAnim.sprites.Length / 12, attackAnim.sprites.Length - 1);
         if (timer == 10) DoAttack(player, dist, eyes);
         if (timer >= 20) {
-          // One second before the next attack; the final boss, when it's
-          // losing, only waits about half a second.
-          cooldown = kind.final && health < kind.health / 2 ? 18 : 35;
+          // A pause before the next attack; shorter for the final boss when it's losing.
+          cooldown = kind.final && health < kind.health / 2 ? angryCooldown : attackCooldown;
           SetState(State.Chase);
         }
         break;
@@ -293,7 +308,7 @@ class Monster {
     var body = Body;
     bool sees = scene.CanSee(body.x, body.y, eyes, player.x, player.y, player.height);
     // Close enough to claw?
-    if (kind.attack != Attack.Hitscan && dist < meleeRange + Player.radius) {
+    if (kind.attack is Attack.Fireball or Attack.Melee && dist < meleeRange + Player.radius) {
       if (sees) {
         PlaySound(kind.attack == Attack.Melee ? kind.attackSound : "DSCLAW", player);
         player.TakeDamage(RollDamage());
@@ -307,17 +322,21 @@ class Monster {
       for (int i = 0; i < kind.shots; i++) {
         if (sees && Random.Shared.NextDouble() < hitChance) player.TakeDamage(RollDamage());
       }
-    } else if (kind.attack == Attack.Fireball) {
-      // Throw a fireball from chest height, aimed at the player's middle.
+    } else {
+      // A shot or a fireball from chest height, aimed at the player's middle.
       // dz = how much it climbs (or drops) per map unit flown.
       double z = Floor + 32;
       double dz = (player.height - 12 - z) / dist;
-      var ball = kind.boss ? scene.Anim("BAL7", "AB") : scene.Anim("BAL1", "AB");
-      // A volley fans out 8 degrees between balls, centered on the player.
+      var ball = kind.attack == Attack.Shot ? scene.Anim("BAL2", "AB")
+        : kind.boss ? scene.Anim("BAL7", "AB") : scene.Anim("BAL1", "AB");
+      double speed = kind.attack == Attack.Shot ? shotSpeed : kind.boss ? bossFireballSpeed : fireballSpeed;
+      // A volley fans out between shots, centered on the player: 6 degrees
+      // for the shotgun guard's pellets, 8 for a boss's fireballs.
+      double fan = kind.attack == Attack.Shot ? 6 : 8;
       for (int i = 0; i < kind.volley; i++) {
-        var (bx, by) = Turn((player.x - body.x) / dist, (player.y - body.y) / dist, (i - (kind.volley - 1) / 2.0) * 8);
+        var (bx, by) = Turn((player.x - body.x) / dist, (player.y - body.y) / dist, (i - (kind.volley - 1) / 2.0) * fan);
         scene.projectiles.Add(new Projectile(body.x, body.y, z, bx, by, dz,
-          kind.boss ? 15 : 10, RollDamage(), false, ball));
+          speed, RollDamage(), false, ball));
       }
     }
   }

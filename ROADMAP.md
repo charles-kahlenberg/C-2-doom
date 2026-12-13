@@ -97,8 +97,9 @@ game yet:
   (`art/sprites/slingshot/`), candy ammo, aim up/down, projectiles drawn in the 3D view (Doom's
   health-bonus sprite as a stand-in candy). Hug (melee). Moving things (things are re-linked
   into the BSP tree every frame). Enemy AI in `Monster.cs`: idle → chase → attack → pain → die,
-  with Doom's monsters as stand-ins (zombie and sergeant shoot, imp and baron throw fireballs,
-  demon bites). Player damage (monsters, fireballs, slime floors), death, and restart from
+  with Doom's monsters as stand-ins (the guards fire slow shots you can dodge, imp and baron
+  throw fireballs, demon bites; damage is below Doom's). In the cute world a defeated monster
+  only falls asleep, with Z's floating over it. Player damage (monsters, fireballs, slime floors), death, and restart from
   floor 1. Pickups (health items, any ammo = candy). Level exits (switches and exit lines) →
   next map, and "you win" after the last one. XP saved to `save.txt`; each 100 XP = +10 max
   health and +5 starting candy. HUD: health, candy, XP, a placeholder face, red/yellow

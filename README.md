@@ -31,7 +31,9 @@ Ultimate Doom Builder or SLADE and edit it there. To start on a floor: `dotnet r
 
 **Art:** the real world keeps Doom's own textures and sprites. Finished cute-world walls go in
 `art/textures/` (`CWALL1.png` is the wall), then run `python3 tools/make_art_wad.py` to pack them
-into `art/cute-art.wad`, which the game loads on top of the placeholders. Weapon views are
+into `art/cute-art.wad`, which the game loads on top of the placeholders. Cute-world sprites go
+in `art/things/` under their Doom names (`SLPZA0.png` to `SLPZD0.png` are the sleeping Z's) and
+are packed the same way. Weapon views are
 `art/sprites/<weapon>/idle_0.png` plus `fire_0.png`, `fire_1.png` ... for a shot or swing, played
 in order (the candy cane hit has four).
 

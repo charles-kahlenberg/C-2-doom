@@ -44,6 +44,9 @@ class Projectile {
     this.damage = damage;
     this.fromPlayer = fromPlayer;
     this.sprite = sprite;
+    // Monsters' shots are slower than candy, so give them longer to fly:
+    // about 1200 map units, the same reach whatever their speed.
+    if (!fromPlayer) life = (int)(1200 / speed);
   }
 
   // Moves one frame. Returns true while it's still flying, false once it has hit
