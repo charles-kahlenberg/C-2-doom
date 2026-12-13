@@ -30,9 +30,11 @@ moved from E to P.
 `cs/Player.cs`). Their placeholder sounds are `art/sounds/DSSTEP.wav` (cute world) and
 `art/sounds_real/DSSTEP.wav` (real world), made by `python3 tools/make_step_sounds.py`. Any sound can
 be swapped the same way: a WAV named after the sound's lump (for example `DSDOROPN.wav` for doors) in
-`art/sounds/` or `art/sounds_real/` plays instead of the WAD's. For background music, drop a track in
-`art/music/`: `cute.ogg` and `real.ogg` for one per world, or `music.ogg` for both (`.mp3`, `.wav` and
-`.flac` work too). It loops, and the game stays quiet if the folder is empty. The volume is `Volume`
+`art/sounds/` or `art/sounds_real/` plays instead of the WAD's. The cute world's music is every song
+(`.mp3`, `.ogg`, `.wav` or `.flac`) in `art/sounds/` or `art/music/cute/`, played on shuffle: a song
+can't come back until two others have played, and it pauses during slips. The real world loops
+`art/music/real.ogg` (or `art/music/music.ogg`, which the cute world also plays if it has no songs).
+The game stays quiet with no music files. The volume is `Volume`
 in `cs/BackgroundMusic.cs` (0.4 now).
 
 **Floors:** the six floors are `floors.wad`, loaded on top of `doom1.wad` automatically (they

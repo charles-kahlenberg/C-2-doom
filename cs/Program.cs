@@ -168,7 +168,7 @@ Raylib.SetWindowState(ConfigFlags.ResizableWindow | ConfigFlags.MaximizedWindow)
 Raylib.SetTargetFPS(35);
 // Sound effects come from the WAD too (see Sounds.cs).
 Sounds.Init(wad, cuteWad, findArt);
-BackgroundMusic.Init(findArt);
+BackgroundMusic.Init(findArt, findArtFolder);
 
 // canvas = a texture on the graphics card the size of our 320×168 view.
 // pixels = our copy of that image in normal memory, one uint color per pixel.
@@ -183,6 +183,14 @@ var pixels = new uint[renderers.width * renderers.height];
 // have several fire pictures, fire_0.png, fire_1.png, ..., played in order
 // over one swing or shot (the candy cane's hit, the slingshot's shot).
 string findArt(string rel) => FindOptional("art/" + rel) ?? FindOptional("art/placeholder/" + rel);
+// The same for a folder under art/ (for the music playlist), or null.
+string findArtFolder(string rel) {
+  for (string path = AppContext.BaseDirectory[..^1]; path != null; path = Path.GetDirectoryName(path)) {
+    string fullPath = Path.Join(path, "art", rel);
+    if (Directory.Exists(fullPath)) return fullPath;
+  }
+  return null;
+}
 Texture2D load(string path) => Raylib.LoadTexture(path);
 // C#: an array of tuples, one (idle, fire) pair per weapon, same order as
 // Player.Weapons; each look is its own array, picked with Scene.cute.

@@ -105,7 +105,8 @@ game yet:
   20 candy (XP and levels were removed Dec 13). HUD: a Doom-style status bar in each world (`art/hud/`) with the
   numbers and a placeholder face, red/yellow flashes. Sound effects read from the WAD (`Sounds.cs`); sounds in the map (doors, lifts,
   monsters, balloons) fade out by 1200 units and lean into the ear they're on. Footsteps every
-  160 units (placeholder WAVs in `art/sounds*/`), and looping music from `art/music/` if a track is there. Real ↔ cute flip on V (`Scene.cute`), starting cute:
+  160 units (placeholder WAVs in `art/sounds*/`), shuffled cute-world songs from
+  `art/sounds/` (no song repeats within two), and a looping real-world track from `art/music/`. Real ↔ cute flip on V (`Scene.cute`), starting cute:
   doom1.wad is the real world; in the cute world every wall, floor, sky, sprite and sound comes
   from `cute.wad` instead (same lump names, layered on top), rooms ignore lighting so the paper
   stays white, weapon frames come from `art/sprites/<thing>/` (real ones from `<thing>_real/`),
