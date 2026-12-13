@@ -52,6 +52,14 @@ class Player {
   //                letting you restart).
   // throwCooldown — frames until you can throw another balloon or glow stick.
   public int health, maxHealth, fireCooldown, hugCooldown, throwCooldown, hurtTimer, pickupTimer, flashTimer, deadTimer;
+  // For the status bar face (Program.cs drawFace):
+  // faceHurtTimer — frames left of the flinch after a hit.
+  // faceHurtSide  — which way the hit came from: -1 left, 1 right, 0 ahead or unknown.
+  // faceBigHit    — the last hit took 20 or more, or had no source, so the face shows "ouch".
+  // faceGrinTimer — frames left of the grin after picking up a new weapon.
+  // fireHeld      — frames the fire key has been held without letting go.
+  public int faceHurtTimer, faceHurtSide, faceGrinTimer, fireHeld;
+  public bool faceBigHit;
 
   // --- Weapons -----------------------------------------------------------
   // Each weapon uses one kind of ammo; melee weapons use none.
@@ -155,10 +163,25 @@ class Player {
   }
 
   // Called by monsters and fireballs (and slime floors) when they hurt you.
-  public void TakeDamage(int amount) {
+  // fromX/fromY: where the hit came from (a monster, a fireball), so the status
+  // bar face can flinch toward it. Slime and other hits without a source leave
+  // them out, and the face just winces.
+  public void TakeDamage(int amount, double fromX = double.NaN, double fromY = double.NaN) {
     if (health <= 0) return;   // already dead
     health = Math.Max(0, health - amount);
     hurtTimer = Math.Min(30, hurtTimer + amount);   // bigger hits flash longer
+    faceHurtTimer = 35;
+    faceBigHit = amount >= 20 || double.IsNaN(fromX);
+    faceHurtSide = 0;
+    if (!double.IsNaN(fromX)) {
+      double toX = fromX - x, toY = fromY - y, dist = Math.Sqrt(toX * toX + toY * toY);
+      // (-losDy, losDx) points to the player's left. Hits from roughly in front
+      // or behind keep the face looking straight ahead.
+      if (dist > 0) {
+        double side = (toX * -losDy + toY * losDx) / dist;
+        faceHurtSide = side > 0.3 ? -1 : side < -0.3 ? 1 : 0;
+      }
+    }
     Sounds.Play(health == 0 ? "DSPLDETH" : "DSPLPAIN");
   }
 
@@ -171,6 +194,9 @@ class Player {
     if (hurtTimer > 0) hurtTimer--;
     if (pickupTimer > 0) pickupTimer--;
     if (flashTimer > 0) flashTimer--;
+    if (faceHurtTimer > 0) faceHurtTimer--;
+    if (faceGrinTimer > 0) faceGrinTimer--;
+    fireHeld = input.fire && health > 0 ? fireHeld + 1 : 0;
     // --- Dead: no moving or shooting, the view sinks to the floor -----------
     if (health <= 0) {
       deadTimer++;
@@ -430,6 +456,7 @@ class Player {
         if (newWeapon) {
           hasWeapon[item.weapon] = true;
           SelectWeapon(item.weapon);   // like Doom: a new weapon goes straight into your hands
+          faceGrinTimer = 70;          // and the face grins for two seconds
         }
       } else {
         continue;

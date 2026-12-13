@@ -98,7 +98,7 @@ class Projectile {
       }
     } else if (player.health > 0 && Touches(player.x, player.y, Player.radius, player.height - 41, 56)) {
       Sounds.Play("DSFIRXPL");
-      player.TakeDamage(damage);
+      player.TakeDamage(damage, x, y);
       return true;
     }
     return false;
@@ -213,7 +213,7 @@ class Projectile {
       }
       double dp = Distance(player.x, player.y);
       if (player.health > 0 && dp < balloonRange && scene.CanSee(x, y, z + 8, player.x, player.y, player.height)) {
-        player.TakeDamage((int)(5 + 50 * (1 - dp / balloonRange)));
+        player.TakeDamage((int)(5 + 50 * (1 - dp / balloonRange)), x, y);
       }
     } else {
       Sounds.PlayAt(Scene.cute ? "DSGLOW" : "DSTELEPT", x, y);

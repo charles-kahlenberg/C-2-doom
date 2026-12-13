@@ -211,6 +211,18 @@ string[] faceNames = ["health0", "health1", "health2", "health3", "health4", "hu
 var faceTextures = new[] { "face_real", "face" }.Select(folder => faceNames
   .Select(n => findArt($"hud/{folder}/{n}.png"))
   .Select(path => path == null ? (Texture2D?)null : load(path)).ToArray()).ToArray();
+// The status bar faces drawn from Charles's strips (art/hud/faces/real/ and
+// cute/, cut by tools/split_faces.py): [world][pain level 0-3][frame], with
+// frames in this order, then dead.png in faceDead[world]. Pain 0 is full health.
+string[] faceFrames = ["straight", "grin", "ouch", "right", "rampage", "left", "turnleft", "turnright"];
+var faceStrips = new[] { "real", "cute" }.Select(world => Enumerable.Range(0, 4).Select(pain => faceFrames
+  .Select(f => findArt($"hud/faces/{world}/pain{pain}_{f}.png"))
+  .Select(path => path == null ? (Texture2D?)null : load(path)).ToArray()).ToArray()).ToArray();
+var faceDead = new[] { "real", "cute" }
+  .Select(world => findArt($"hud/faces/{world}/dead.png"))
+  .Select(path => path == null ? (Texture2D?)null : load(path)).ToArray();
+// Idle glances: the frame the face holds now and frames until it picks again.
+int faceGlance = 0, faceGlanceTimer = 0;
 // The status bar, laid out like Doom's: art/hud/statusbar_real.png and
 // statusbar.png (cute). Each picture is the 320 × 32 bar, a 1-pixel gap, then
 // the 40 × 32 ARMS panel, which goes over the FRAG box as in Doom's single player.
@@ -527,7 +539,7 @@ foreach (var (idle, fire) in weaponTextures.SelectMany(look => look)) {
   Raylib.UnloadTexture(idle);
   foreach (var frame in fire) if (frame.Id != idle.Id) Raylib.UnloadTexture(frame);
 }
-foreach (var hudTexture in faceTextures.Concat(bigNumbers).Concat(smallNumbers).Concat(grayNumbers).SelectMany(look => look).Concat(barTextures)) {
+foreach (var hudTexture in faceStrips.SelectMany(levels => levels).Concat(faceDead.Select(t => new[] { t })).Concat(faceTextures).Concat(bigNumbers).Concat(smallNumbers).Concat(grayNumbers).SelectMany(look => look).Concat(barTextures)) {
   if (hudTexture is Texture2D t) Raylib.UnloadTexture(t);
 }
 BackgroundMusic.Close();
@@ -716,6 +728,28 @@ void drawStatusBar(float px) {
 // gets X eyes when you die. `center` and `r` (its radius) are in window pixels.
 void drawFace(Vector2 center, float r) {
   bool dead = player.health <= 0;
+  // Doom-style face from the strips, drawn at its own size (24 or 26 × 30) in
+  // the 320 × 200 grid. What it shows, most important first: dead, a flinch
+  // after a hit (toward the side it came from, "rampage" for a hit from in
+  // front, "ouch" for a big one or one with no source), a grin after a new
+  // weapon, "rampage" after 2 seconds of holding fire, else an idle glance.
+  int world = Scene.cute ? 1 : 0;
+  int pain = Math.Clamp((player.maxHealth - player.health) * 4 / Math.Max(1, player.maxHealth), 0, 3);
+  if (--faceGlanceTimer <= 0) {
+    faceGlanceTimer = Random.Shared.Next(35, 71);
+    // Mostly straight ahead, sometimes a look to one side.
+    faceGlance = Random.Shared.Next(4) switch { 0 => 3, 1 => 5, _ => 0 };
+  }
+  int frame =
+    player.faceHurtTimer > 0 ? (player.faceBigHit ? 2 : player.faceHurtSide < 0 ? 6 : player.faceHurtSide > 0 ? 7 : 4) :
+    player.faceGrinTimer > 0 ? 1 :
+    player.fireHeld > 70 ? 4 :
+    faceGlance;
+  if ((dead ? faceDead[world] : faceStrips[world][pain][frame]) is Texture2D strip) {
+    float scale = r / 9;   // r is 9 grid pixels, so this is the window's px
+    Raylib.DrawTextureEx(strip, center - new Vector2(strip.Width, strip.Height) * scale / 2, 0, scale, Color.White);
+    return;
+  }
   // The drawn portrait, when its PNGs exist: pick by how hurt you are.
   int tier = Math.Clamp(4 - 5 * player.health / Math.Max(1, player.maxHealth), 0, 4);
   int faceIdx = dead ? 6 : player.hurtTimer > 0 ? 5 : tier;

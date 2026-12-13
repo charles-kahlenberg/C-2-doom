@@ -73,6 +73,17 @@ Doom's own in the real world and crayon ones from `art/hud/numbers/` (drawn by
 sticks (there's no armor), and the ammo table's BULL, SHEL, RCKT and CELL rows hold candy, water,
 balloons and bubbles.
 
+The face in the middle of the bar comes from Charles's head strips in `art/hud/faces/source/`
+(`cute_1-4.png` and `real_1-4.png`, healthiest first, plus `cute_dead.png` and `real_dead.png`).
+`python3 tools/split_faces.py` cuts each strip at its teal separator lines into
+`art/hud/faces/<world>/pain<0-3>_<frame>.png` and `dead.png`. The eight frames of a strip, left
+to right: straight, grin, ouch, look right, rampage, look left, head turned left, head turned right.
+It acts like Doom's face: the strip follows your health (pain 0 at full, 3 below a quarter), it
+glances around when idle, turns toward the side a hit came from (rampage for a hit from in
+front, ouch for a big hit or slime), grins for two seconds after a new weapon, shows rampage
+after two seconds of holding fire, and shows the dead face at 0 health. It follows the world on V
+and during slips.
+
 ---
 
 # Fake Doom

@@ -320,7 +320,7 @@ class Monster {
     if (kind.attack is Attack.Fireball or Attack.Melee && dist < meleeRange + Player.radius) {
       if (sees) {
         PlaySound(kind.attack == Attack.Melee ? kind.attackSound : "DSCLAW", player);
-        player.TakeDamage(RollDamage());
+        player.TakeDamage(RollDamage(), body.x, body.y);
       }
       return;
     }
@@ -329,7 +329,7 @@ class Monster {
       // Guns are less accurate the further away you are.
       double hitChance = Math.Clamp(1 - dist / 1500, 0.15, 0.9);
       for (int i = 0; i < kind.shots; i++) {
-        if (sees && Random.Shared.NextDouble() < hitChance) player.TakeDamage(RollDamage());
+        if (sees && Random.Shared.NextDouble() < hitChance) player.TakeDamage(RollDamage(), body.x, body.y);
       }
     } else {
       // A shot or a fireball from chest height, aimed at the player's middle.

@@ -103,7 +103,7 @@ game yet:
   floor 1. Pickups (health items, any ammo = candy). Level exits (switches and exit lines) →
   next map, and "you win" after the last one. No XP: every run starts with 100 health and
   20 candy (XP and levels were removed Dec 13). HUD: a Doom-style status bar in each world (`art/hud/`) with the
-  numbers and a placeholder face, red/yellow flashes. Sound effects read from the WAD (`Sounds.cs`); sounds in the map (doors, lifts,
+  numbers and Doom-style faces from Charles's head strips (`art/hud/faces/`), red/yellow flashes. Sound effects read from the WAD (`Sounds.cs`); sounds in the map (doors, lifts,
   monsters, balloons) fade out by 1200 units and lean into the ear they're on. Footsteps every
   160 units (placeholder WAVs in `art/sounds*/`), shuffled cute-world songs from
   `art/sounds/` (no song repeats within two), and a looping real-world track from `art/music/`. Real ↔ cute flip on V (`Scene.cute`), starting cute:
@@ -126,7 +126,7 @@ game yet:
   Bosses: floor 3 and floor 5 mini-bosses, the final boss on floor 6 (throws volleys of
   fireballs, gets faster at half health, beating it wins). The six floors, `floors.wad`.
 - **Missing:** our own art and sounds (everything above uses doom1.wad stand-ins and the
-  placeholders), the real HUD portrait, throwable melee (cut list).
+  placeholders), throwable melee (cut list).
 
 The six floors are laid out like a school (Dec 13): hallways lined with classrooms of one size,
 each with a chalkboard on the far wall (`K`, texture `CHALKBRD`, drawn by `tools/draw_chalkboards.py`),
