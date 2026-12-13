@@ -91,6 +91,7 @@ class Player {
   ];
   public int weapon = 1;                                          // index into Weapons: start with the slingshot
   public bool[] hasWeapon = [true, true, false, false, false];    // hands and slingshot from the start
+                                                                  // (just hands on floor 1, see the constructor)
   public Weapon CurrentWeapon => Weapons[weapon];
   // Ammo left for the weapon in your hands (-1 = it needs none).
   public int CurrentAmmo => CurrentWeapon.ammoType == AmmoType.None ? -1 : ammo[(int)CurrentWeapon.ammoType];
@@ -125,6 +126,7 @@ class Player {
     [2001] = (0, AmmoType.Water, 20, 4),    [2002] = (0, AmmoType.Bubbles, 40, 3),
     [2005] = (0, 0, 0, 2),                  [2003] = (0, AmmoType.Candy, 10, -1),
     [2004] = (0, AmmoType.Candy, 10, -1),
+    [Scene.SlingshotPickup] = (0, AmmoType.Candy, 0, 1),   // dropped by floor 1's first guard
   };
 
   // C#: a constructor — runs once when `new Player(scene)` is called.
@@ -140,10 +142,16 @@ class Player {
     y = thing.y;
     angle = thing.angle;
     fov = 2;
-    // Roguelike progress: every level gives 10 more health and 5 more candy.
+    // Roguelike progress: every level gives 10 more health. Candy always
+    // starts at 20 (it used to grow by 5 a level too).
     maxHealth = 100 + 10 * Progress.Level;
     health = maxHealth;
-    ammo[(int)AmmoType.Candy] = 20 + 5 * Progress.Level;
+    ammo[(int)AmmoType.Candy] = 20;
+    // Floor 1's opening: only your hands until the first guard drops the slingshot.
+    if (scene.fistsOpening) {
+      hasWeapon[1] = false;
+      weapon = 0;
+    }
   }
 
   // Called by monsters and fireballs (and slime floors) when they hurt you.

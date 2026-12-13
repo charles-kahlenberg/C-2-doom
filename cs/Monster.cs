@@ -78,7 +78,7 @@ class Monster {
   int health;
   Scene scene;
   Kind kind;
-  int thingIdx;   // which entry in scene.things is this monster's body
+  public readonly int thingIdx;   // which entry in scene.things is this monster's body
   ThingType.DataEntry walkAnim, attackAnim, painAnim, deathAnim;
   int stunTimer;   // frames of Pain left from a glow stick (0 = a normal flinch)
   // Where it last saw you: it goes there when it loses sight of you,

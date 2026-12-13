@@ -53,11 +53,8 @@ def death_frames(alive_dead, n, look, size, blood_seed):
         ang = 90 * t
         sy = 1 - .15 * t
         fr = transform(alive_dead, angle=ang, sy=sy, size=size, dy=int(3 * t))
-        if look == "real" and i >= n - 2:
-            pool = render([ell(size[0] / 2, size[1] - 3, size[0] * .42, 3.2, (120, 10, 10), (110, 8, 8))],
-                          size, "real", blood_seed, outline=0)
-            pool.alpha_composite(fr)
-            fr = pool
+        # No blood pool here: the real world draws a separate pile (FSZSW0 in
+        # art/real-art.wad) on the floor under every body.
         out.append(fr)
     return out
 

@@ -46,7 +46,10 @@ class Movers {
     ref var line = ref scene.linedefs[lineIdx];
     if (IsDoor(line.lineType)) {
       if (line.backSidedefIdx == -1) return false;   // a door needs a sector behind the line
-      return UseDoor(scene.sidedefs[line.backSidedefIdx].sectorIdx, line.lineType);
+      int doorSector = scene.sidedefs[line.backSidedefIdx].sectorIdx;
+      // Floor 1's opening: shut until the first guard is beaten (Scene.DoorLocked).
+      if (scene.DoorLocked(doorSector)) { Sounds.Play("DSNOWAY"); return false; }
+      return UseDoor(doorSector, line.lineType);
     }
     if (switchLifts.Contains(line.lineType)) {
       bool any = StartLifts(line.sectorTag, line.lineType);

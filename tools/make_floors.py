@@ -26,8 +26,8 @@ CELL = 64
 REGIONS = {
     ".": dict(floor=0, ceil=128, fflat="FLOOR4_8", cflat="CEIL3_5",  light=176, wall="STARTAN3"),
     ",": dict(floor=0, ceil=96,  fflat="FLOOR5_1", cflat="CEIL3_5",  light=144, wall="STARG3"),
-    "H": dict(floor=0, ceil=192, fflat="FLOOR4_8", cflat="TLITE6_4", light=192, wall="STARTAN3"),
-    "o": dict(floor=0, ceil=128, fflat="FLOOR5_1", cflat="CEIL3_5",  light=96,  wall="STARG3"),
+    "H": dict(floor=0, ceil=192, fflat="FLOOR4_8", cflat="TLITE6_4", light=192, wall="BROWN1"),
+    "o": dict(floor=0, ceil=128, fflat="FLOOR5_1", cflat="CEIL3_5",  light=96,  wall="BROWN1"),
     "x": dict(floor=0, ceil=112, fflat="FLOOR4_8", cflat="TLITE6_4", light=255, wall="STARTAN3"),
     "-": dict(step=24,  fflat="FLOOR5_1", wall="STEP2"),
     "_": dict(step=-24, fflat="FLOOR5_1", wall="STEP2"),

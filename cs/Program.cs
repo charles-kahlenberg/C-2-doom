@@ -90,6 +90,7 @@ wad = layerOptional("art/real-art.wad", wad);
 // keep their own maps.
 bool ourFloors = doomVersion == 0 && FindOptional("floors.wad") != null;
 if (ourFloors) wad = layerOptional("floors.wad", wad);
+if (ourFloors) Scene.openingMap = "E1M1";   // the fists-only opening (see Scene.fistsOpening)
 string startMap = null;
 foreach (string arg in args.Skip(1)) {
   if (arg.EndsWith(".wad", StringComparison.OrdinalIgnoreCase)) {
@@ -242,11 +243,15 @@ void loadMap(string name, bool keepStats) {
   var oldPlayer = player;
   scene = new Scene(wad, cuteWad, mapName, skyTexture);
   player = new Player(scene);
-  if (keepStats) {
+  // Floor 1 always starts fresh, so its fists-only opening plays even when
+  // you jump there with the floor keys.
+  if (keepStats && !scene.fistsOpening) {
     player.health = oldPlayer.health;
     player.ammo = oldPlayer.ammo;
     player.hasWeapon = oldPlayer.hasWeapon;
     player.weapon = oldPlayer.weapon;
+    // Skipped ahead from the opening before the guard dropped the slingshot.
+    player.hasWeapon[1] = true;
   }
   renderers = new Renderers(scene, player, renderers.width, renderers.height, renderers.threads);
 }

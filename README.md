@@ -15,6 +15,9 @@ documentation.
 Left click or Left Ctrl to fire (aim up and down with the mouse).
 1-5 or the mouse wheel switch weapons: 1 hands, 2 slingshot, 3 candy cane, 4 bubble blower,
 5 super soaker (you find 3-5 on the map). With the Tab map open, number keys pick a map instead.
+Floor 1 starts with only your hands: its doors (all but the one out of the start room) stay shut
+until you've punched down the first guard, which drops the slingshot. Every floor you start on
+gives you 20 candy; jumping to floor 1 with the map keys starts the opening fresh.
 Right click or Q to hug (melee). E opens the door or lift in front of you and presses exit switches.
 G throws a water balloon (splash damage), C throws a glow stick (stuns monsters that see it,
 and flashes you if you look at it). V switches between the cute and real worlds.
@@ -29,13 +32,17 @@ built with `python3 tools/make_floors.py --png` (needs the `zdbsp` node builder 
 which also writes the top-down sketches in `design/floors/`. You can also open `floors.wad` in
 Ultimate Doom Builder or SLADE and edit it there. To start on a floor: `dotnet run -- 0 E1M3`.
 
-**Art:** the real world keeps Doom's own textures and sprites; the placeholder `c2-real.wad` only
-adds what Doom has no picture for. Finished cute-world walls go in
+**Art:** the real world keeps Doom's own sprites, doors, steps and floors; the placeholder `c2-real.wad`
+only adds what Doom has no picture for. Its walls are ours, in `art/textures_real/`: `W12.png` in the
+rooms, `GREEN_04.png` in the corridors and `ROCK_01.png` in the tall halls and dark rooms (the table
+`REAL_STAND_IN` in `tools/make_art_wad.py` says which Doom texture each one replaces). Bodies in the
+real world lie on a separate blood pile, `art/things_real/FSZSW0.png`. Finished cute-world walls go in
 `art/textures/` (`CWALL1.png` is the wall), then run `python3 tools/make_art_wad.py` to pack them
 into `art/cute-art.wad`, which the game loads on top of the placeholders. Cute-world sprites go
 in `art/things/` under their Doom names (`SLPZA0.png` to `SLPZD0.png` are the sleeping Z's) and
-are packed the same way. Real-world sprites that Doom doesn't have (the crossbow bolt,
-`BOLTA0.png`) go in `art/things_real/` and are packed into `art/real-art.wad`. Weapon views are
+are packed the same way. Real-world sprites that Doom doesn't have (the crossbow bolt
+`BOLTA0.png`, the crossbow pickup `SLNGA0.png`, the blood pile) go in `art/things_real/` and are packed
+into `art/real-art.wad`, with the real walls. Weapon views are
 `art/sprites/<weapon>/idle_0.png` plus `fire_0.png`, `fire_1.png` ... for a shot or swing, played
 in order (the candy cane hit has four, the slingshot shot has three: the pouch flung forward as the candy
 leaves, the bands snapping back through the fork, then the bands hanging slack). The real-world versions go in `<weapon>_real/`, so the

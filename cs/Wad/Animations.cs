@@ -121,6 +121,7 @@ static class ThingType {
     (2006, "BFUG  A"),
     (2002, "MGUN  A"),
     (2005, "CSAW  A"),
+    (5001, "SLNG  A"),   // the slingshot / crossbow pickup (ours, art/*-art.wad)
     (2004, "PLAS  A"),
     (2003, "LAUN  A"),
     (2001, "SHOT  A"),

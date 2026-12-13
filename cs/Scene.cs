@@ -74,6 +74,30 @@ class Scene {
   // The Z's animation (SLPZ in art/cute-art.wad, cute world only), or null if
   // that art isn't there.
   ThingType.DataEntry sleepAnim;
+  // After the Z's: blood piles under the bodies in the real world (FSZS in
+  // art/real-art.wad, real world only), or null if that art isn't there.
+  // ponytail: at most 48 bodies get a pile at once.
+  const int bloodSlots = 48;
+  ThingType.DataEntry bloodAnim;
+  // Where the player stood last frame, so a blood pile can be drawn just
+  // behind its body (see LinkThings).
+  double viewX, viewY;
+
+  // The fists-only opening (floor 1): you start with only your hands, the
+  // map's doors stay shut until you've beaten the guard nearest the start
+  // (all but the first door, out of the start room), and that guard drops
+  // the slingshot. Program.cs sets openingMap to floor 1 when our floors are
+  // loaded; on any other map fistsOpening is false and you start with the
+  // slingshot as before.
+  public static string openingMap;
+  public bool fistsOpening;
+  public Monster openingGuard;
+  int slingshotDropIdx = -1;   // the hidden slingshot pickup in things[]
+  int startDoorSector = -1;    // the door out of the start room, never locked
+  public const short SlingshotPickup = 5001;   // our own thing type (SLNG)
+  // Doors open only once the opening guard is down.
+  public bool DoorLocked(int sectorIdx) =>
+    fistsOpening && openingGuard != null && openingGuard.Solid && sectorIdx != startDoorSector;
   public static ShortString NO_TEXTURE = "-";
   public static ShortString SKY_TEXTURE = "F_SKY1";
   // Sins[a] = sin(a degrees), precomputed once. Has 450 entries so that
@@ -183,17 +207,45 @@ class Scene {
       ref var thing = ref things[i];
       thing.hidden = (thing.flags & 0b10100) != 0b00100 || thing.type <= 4;
     }
+    // The fists-only opening: a hidden slingshot pickup is added to the map's
+    // things; it appears where the first guard falls.
+    int guardThing = -1;
+    if (openingMap != null && mapName == openingMap) {
+      var start = Array.FindLast(things, t => t.type == 1);
+      double best = double.MaxValue;
+      for (int i = 0; i < things.Length; i++) {
+        if (things[i].hidden || things[i].type != 3004) continue;
+        double d = (things[i].x - start.x) * (things[i].x - start.x) + (things[i].y - start.y) * (things[i].y - start.y);
+        if (d < best) { best = d; guardThing = i; }
+      }
+      if (guardThing != -1) {
+        fistsOpening = true;
+        slingshotDropIdx = things.Length;
+        Array.Resize(ref things, things.Length + 1);
+        things[slingshotDropIdx] = new Thing { type = SlingshotPickup, x = things[guardThing].x, y = things[guardThing].y, hidden = true };
+        // The start room's door: the door line closest to the player start.
+        best = double.MaxValue;
+        foreach (var line in linedefs) {
+          if (!Movers.IsDoor(line.lineType) || line.backSidedefIdx == -1) continue;
+          var (a, b) = (vertexes[line.startVertexIdx], vertexes[line.endVertexIdx]);
+          double mx = (a.x + b.x) / 2 - start.x, my = (a.y + b.y) / 2 - start.y;
+          if (mx * mx + my * my < best) { best = mx * mx + my * my; startDoorSector = sidedefs[line.backSidedefIdx].sectorIdx; }
+        }
+      }
+    }
     // Every monster on the map gets a Monster object that moves its thing (Monster.cs).
     for (int i = 0; i < things.Length; i++) {
       if (things[i].hidden || !Monster.Kinds.TryGetValue(things[i].type, out var kind)) continue;
       monsters.Add(new Monster(this, i, kind));
     }
+    if (guardThing != -1) openingGuard = monsters.Find(m => m.thingIdx == guardThing);
     // Spare thing slots at the end of the array for projectiles, so the
     // renderer can draw them like any other sprite (see LinkThings).
     mapThingCount = things.Length;
     movers = new Movers(this);
-    Array.Resize(ref things, mapThingCount + projectileSlots + sleepSlots);
+    Array.Resize(ref things, mapThingCount + projectileSlots + sleepSlots + bloodSlots);
     if (cuteArt.wad.HasSprite("SLPZA0")) sleepAnim = ThingType.Frames(cuteArt.wad, "SLPZ", "ABCD");
+    if (real.wad.HasSprite("FSZSW0")) bloodAnim = ThingType.Frames(real.wad, "FSZS", "W");
     LinkThings();
     // Load every wall texture this map uses (plus every frame of animated ones).
     // Line type 48 = a wall that scrolls sideways.
@@ -338,6 +390,22 @@ class Scene {
       slot.z = m.Floor + 70 + 3 * Sins[t * 4 % 360];
       slot.animFrame = t / 12 % sleepAnim.sprites.Length;
       sleeper++;
+    }
+    // In the real world each body lies on its own blood pile once it has
+    // fallen. The pile stands 2 units further from you than the body, so it's
+    // drawn behind it.
+    int bleeder = 0;
+    for (int i = 0; i < bloodSlots; i++) {
+      ref var slot = ref things[mapThingCount + projectileSlots + sleepSlots + i];
+      slot.hidden = true;
+      if (cute || bloodAnim == null) continue;
+      while (bleeder < monsters.Count && !monsters[bleeder].Asleep) bleeder++;
+      if (bleeder >= monsters.Count) continue;
+      var m = monsters[bleeder];
+      double dx = m.X - viewX, dy = m.Y - viewY, len = Math.Sqrt(dx * dx + dy * dy);
+      if (len > 0.001) { dx = dx / len * 2; dy = dy / len * 2; } else (dx, dy) = (0, 0);
+      (slot.x, slot.y, slot.hasZ, slot.anim, slot.animFrame, slot.hidden) = (m.X + dx, m.Y + dy, false, bloodAnim, 0, false);
+      bleeder++;
     }
     for (int i = 0; i < things.Length; i++) {
       ref var thing = ref things[i];
@@ -559,6 +627,16 @@ class Scene {
     // returns true. `!p.Update(this)` is true once Update says "I'm done".
     // `this` = this Scene.
     foreach (var monster in monsters) monster.Update(player);
+    (viewX, viewY) = (player.x, player.y);
+    // The opening guard is down: its slingshot drops by the body, 24 units
+    // toward you so the body doesn't hide it.
+    if (slingshotDropIdx != -1 && openingGuard != null && !openingGuard.Solid) {
+      ref var drop = ref things[slingshotDropIdx];
+      double dx = player.x - openingGuard.X, dy = player.y - openingGuard.Y, len = Math.Sqrt(dx * dx + dy * dy);
+      double step = Math.Min(24, len / 2) / Math.Max(len, 0.001);
+      (drop.x, drop.y, drop.hidden) = (openingGuard.X + dx * step, openingGuard.Y + dy * step, false);
+      slingshotDropIdx = -1;
+    }
     projectiles.RemoveAll(p => !p.Update(this, player));
     movers.Update(player);
     // The final boss went down: give the death a couple of seconds, then win
