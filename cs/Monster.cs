@@ -359,9 +359,6 @@ class Monster {
     if (health <= 0) {
       PlaySound(kind.deathSound, player);
       SetState(State.Dead);
-      // Experience for the roguelike side, saved right away (see Progress in Player.cs).
-      Progress.xp += Math.Max(1, kind.health / 10);
-      Progress.Save();
       if (kind.final) scene.bossDefeatedTimer = 1;   // the game is won (Scene.Update)
       return;
     }

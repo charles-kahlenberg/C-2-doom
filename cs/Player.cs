@@ -39,7 +39,7 @@ class Player {
 
   // health       — shown on the HUD. Monsters, fireballs and slime take it away;
   //                at 0 you're dead (see TakeDamage).
-  // maxHealth    — what you start with; grows with your level (see Progress).
+  // maxHealth    — what you start with, always 100.
   // ammo         — (below, with the weapons) how much of each ammo you carry.
   // fireCooldown — frames until you can fire again. Set to 12 on each shot and
   //                counted down by 1 every frame, so at most one shot every 12
@@ -142,9 +142,9 @@ class Player {
     y = thing.y;
     angle = thing.angle;
     fov = 2;
-    // Roguelike progress: every level gives 10 more health. Candy always
-    // starts at 20 (it used to grow by 5 a level too).
-    maxHealth = 100 + 10 * Progress.Level;
+    // Every run starts the same: 100 health and 20 candy. (Until Dec 13, XP
+    // saved in save.txt added 10 health a level; an old save.txt is ignored.)
+    maxHealth = 100;
     health = maxHealth;
     ammo[(int)AmmoType.Candy] = 20;
     // Floor 1's opening: only your hands until the first guard drops the slingshot.
@@ -560,23 +560,4 @@ class Player {
     // Start at a and walk t of the way along the wall.
     return (ax + t * wallX, ay + t * wallY);
   }
-}
-
-// Roguelike progress that survives dying and quitting: experience points,
-// earned by killing monsters and saved to save.txt next to the game.
-// Every 100 XP is one level, and each level makes the next run start stronger
-// (see the Player constructor).
-// ponytail: XP → health and candy is a stand-in until the team settles what
-// carries over (ROADMAP open question 3).
-// C#: a `static class` has no objects; you use it directly, as Progress.xp.
-static class Progress {
-  static string path = System.IO.Path.Join(AppContext.BaseDirectory, "save.txt");
-  public static int xp;
-  public static int Level => xp / 100;
-  // C#: a static constructor runs once, the first time Progress is used.
-  // int.TryParse leaves xp at 0 if the file is missing or garbled.
-  static Progress() {
-    if (System.IO.File.Exists(path)) int.TryParse(System.IO.File.ReadAllText(path), out xp);
-  }
-  public static void Save() => System.IO.File.WriteAllText(path, xp.ToString());
 }

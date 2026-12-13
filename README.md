@@ -21,8 +21,8 @@ gives you 20 candy; jumping to floor 1 with the map keys starts the opening fres
 Right click or Q to hug (melee). E opens the door or lift in front of you and presses exit switches.
 G throws a water balloon (splash damage), C throws a glow stick (stuns monsters that see it,
 and flashes you if you look at it). V switches between the cute and real worlds.
-When you die (or win), click to start a new run from floor 1; XP is kept in `save.txt`
-next to the game.
+When you die (or win), click to start a new run from floor 1. Every run starts the same,
+with 100 health and 20 candy.
 The original Fake Doom keys below still work too, except that opening every door at once
 moved from E to P.
 

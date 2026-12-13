@@ -414,7 +414,7 @@ while (!Raylib.WindowShouldClose()) {
     }
   }
   // Dead (and the death has played for a second), or won: click or press E
-  // to start a new run from floor 1. Your XP stays (see Progress in Player.cs).
+  // to start a new run from floor 1.
   bool restartPressed = Raylib.IsMouseButtonPressed(MouseButton.Left) || input.use;
   if (restartPressed && (won || player.health <= 0 && player.deadTimer > 35)) {
     won = false;
@@ -578,8 +578,6 @@ void drawWeaponAndHud() {
   string ammoText = weapon.ammoType == Player.AmmoType.None ? label : $"{label} {player.CurrentAmmo}";
   // MeasureText = how wide the text will be, so it can end 6 Doom pixels from the right edge.
   hudText(ammoText, (int)(position.X + 314 * px) - Raylib.MeasureText(ammoText, fontSize), textY, fontSize);
-  string xpText = $"XP {Progress.xp}  LV {Progress.Level}";
-  hudText(xpText, (int)(position.X + 314 * px) - Raylib.MeasureText(xpText, fontSize), (int)(position.Y + 174 * px), fontSize);
   // Throwables, above health, one per line (water balloons, then glow sticks),
   // so the long real-world names (GRENADES, FLASH) stay short lines.
   var (balloons, glow) = (Player.AmmoNames[(int)Player.AmmoType.Balloons], Player.AmmoNames[(int)Player.AmmoType.GlowSticks]);

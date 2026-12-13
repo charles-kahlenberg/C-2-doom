@@ -101,8 +101,8 @@ game yet:
   throw fireballs, demon bites; damage is below Doom's). In the cute world a defeated monster
   only falls asleep, with Z's floating over it. Player damage (monsters, fireballs, slime floors), death, and restart from
   floor 1. Pickups (health items, any ammo = candy). Level exits (switches and exit lines) →
-  next map, and "you win" after the last one. XP saved to `save.txt`; each 100 XP = +10 max
-  health and +5 starting candy. HUD: health, candy, XP, a placeholder face, red/yellow
+  next map, and "you win" after the last one. No XP: every run starts with 100 health and
+  20 candy (XP and levels were removed Dec 13). HUD: health, candy, a placeholder face, red/yellow
   flashes. Sound effects read from the WAD (`Sounds.cs`). Real ↔ cute flip on V (`Scene.cute`), starting cute:
   doom1.wad is the real world; in the cute world every wall, floor, sky, sprite and sound comes
   from `cute.wad` instead (same lump names, layered on top), rooms ignore lighting so the paper
@@ -157,7 +157,7 @@ sprites, sound.
    (mostly black, white and paper with a few bright scribbles) fits it much better than pastels did,
    and Doom's palette is good at gore. Still, test a cute texture through the palette shader before
    lots of art gets made, in case the colored-pencil colors come out muddy.
-3. **Roguelike progression.** What carries over after you die? (XP → stat upgrades? Weapons you keep
-   unlocked? Do you restart at floor 1 every time?)
+3. **Roguelike progression.** Settled for now (Dec 13): nothing carries over. XP and levels were
+   removed, and every run starts at floor 1 with 100 health and 20 candy.
 4. **Throwable melee** cute version (see Weapons).
 5. **The final boss is a real person.** Worth checking that Jean Gourd and your advisor are fine with it.
