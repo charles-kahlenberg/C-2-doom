@@ -730,9 +730,9 @@ void drawFace(Vector2 center, float r) {
   bool dead = player.health <= 0;
   // Doom-style face from the strips, drawn at its own size (24 or 26 × 30) in
   // the 320 × 200 grid. What it shows, most important first: dead, a flinch
-  // after a hit (toward the side it came from, "rampage" for a hit from in
-  // front, "ouch" for a big one or one with no source), a grin after a new
-  // weapon, "rampage" after 2 seconds of holding fire, else an idle glance.
+  // after a hit (toward the side it came from, "ouch" for a hit from in
+  // front, a big one or one with no source like slime), a grin after a new
+  // weapon, "rampage" only after 2 seconds of holding fire, else an idle glance.
   int world = Scene.cute ? 1 : 0;
   int pain = Math.Clamp((player.maxHealth - player.health) * 4 / Math.Max(1, player.maxHealth), 0, 3);
   if (--faceGlanceTimer <= 0) {
@@ -741,7 +741,7 @@ void drawFace(Vector2 center, float r) {
     faceGlance = Random.Shared.Next(4) switch { 0 => 3, 1 => 5, _ => 0 };
   }
   int frame =
-    player.faceHurtTimer > 0 ? (player.faceBigHit ? 2 : player.faceHurtSide < 0 ? 6 : player.faceHurtSide > 0 ? 7 : 4) :
+    player.faceHurtTimer > 0 ? (player.faceHurtSide < 0 && !player.faceBigHit ? 6 : player.faceHurtSide > 0 && !player.faceBigHit ? 7 : 2) :
     player.faceGrinTimer > 0 ? 1 :
     player.fireHeld > 70 ? 4 :
     faceGlance;

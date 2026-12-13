@@ -79,9 +79,9 @@ The face in the middle of the bar comes from Charles's head strips in `art/hud/f
 `art/hud/faces/<world>/pain<0-3>_<frame>.png` and `dead.png`. The eight frames of a strip, left
 to right: straight, grin, ouch, look right, rampage, look left, head turned left, head turned right.
 It acts like Doom's face: the strip follows your health (pain 0 at full, 3 below a quarter), it
-glances around when idle, turns toward the side a hit came from (rampage for a hit from in
-front, ouch for a big hit or slime), grins for two seconds after a new weapon, shows rampage
-after two seconds of holding fire, and shows the dead face at 0 health. It follows the world on V
+glances around when idle, turns toward the side a hit came from (ouch for a hit from in
+front, a big hit or slime), grins for two seconds after a new weapon, shows rampage
+only after two seconds of holding fire, and shows the dead face at 0 health. It follows the world on V
 and during slips.
 
 ---
