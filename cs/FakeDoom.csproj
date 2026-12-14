@@ -1,10 +1,24 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- no black console window behind the shipped game -->
+    <OutputType Condition="'$(Configuration)' == 'Release'">WinExe</OutputType>
     <TargetFramework>net9.0</TargetFramework>
-    <PublishAot>true</PublishAot>
+    <!-- `dotnet publish` packs .NET, raylib and the game data into one .exe. When it
+         runs, it unpacks itself to %TEMP%\.net, and AppContext.BaseDirectory points there. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="raylib-cs" Version="6.1.1" />
+  </ItemGroup>
+  <!-- the game data that goes inside the .exe (publish only; `dotnet run` reads the repo's own) -->
+  <ItemGroup>
+    <Content Include="..\doom1.wad;..\cute.wad;..\floors.wad" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\art\**" Exclude="..\art\hud\faces\source\**" Link="art\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

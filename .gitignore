@@ -11,3 +11,4 @@ bin
 !art/real-art.wad
 __pycache__/
 settings.txt
+dist/

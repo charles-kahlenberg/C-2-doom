@@ -11,6 +11,9 @@ documentation.
 - **Documentation:** the explanatory comments in `cs/` (the `C#:` notes, section comments and file
   headers), `ROADMAP.md` and the files in `art/palette/` were written or drafted with Claude.
 
+**Shipping:** `dotnet publish cs -o dist` builds `dist/FakeDoom.exe`, one file with the game, .NET
+and all the game data inside (64-bit Windows). Run it again after any change to the code or art.
+
 **Title screen:** the game opens on a menu (START GAME, SETTINGS, CREDITS): Up/Down or W/S and
 Enter, or the mouse; Esc goes back a page, or quits from the main page. SETTINGS sets music
 volume, sound volume and mouse speed (0-10, Left/Right or click), saved to `settings.txt` next to
