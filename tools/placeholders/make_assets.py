@@ -589,15 +589,14 @@ def main():
     things_real = os.path.join(ROOT, "art", "things_real")
     os.makedirs(things_real, exist_ok=True)
     bolt_sprite().save(os.path.join(things_real, "BOLTA0.png"))
-    # The student (POSS) and teacher (SPOS) also go to art/things/ and
-    # art/things_real/, packed by tools/make_art_wad.py into the committed
-    # art/cute-art.wad and art/real-art.wad. So they show without running this
-    # script, and in the real world they replace Doom's own zombiemen.
+    # The student (POSS) and teacher (SPOS) also go to art/things/, packed by
+    # tools/make_art_wad.py into the committed art/cute-art.wad, so they show in
+    # the cute world without running this script. The real world keeps Doom's
+    # own zombiemen, so they are not written to art/things_real/.
     things = os.path.join(ROOT, "art", "things")
-    for look, folder in (("cute", things), ("real", things_real)):
-        for name, img in sprites[look].items():
-            if name[:4] in ("POSS", "SPOS"):
-                img.save(os.path.join(folder, name + ".png"))
+    for name, img in sprites["cute"].items():
+        if name[:4] in ("POSS", "SPOS"):
+            img.save(os.path.join(things, name + ".png"))
 
     sounds = SOUNDS()
     for name, s in sounds.items():

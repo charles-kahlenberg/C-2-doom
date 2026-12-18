@@ -78,8 +78,8 @@ def main():
     # loads on top of Doom's art: BOLTA0 = the crossbow's bolt (drawn by
     # tools/placeholders/make_assets.py, centered because it flies), SLNGA0 =
     # the crossbow lying on the floor, FSZSW0 = the blood pile under a body,
-    # DEANN0/DEANO0 = the dean's last death frames without a pool baked in,
-    # POSS/SPOS = the student and teacher in place of Doom's zombiemen.
+    # DEANN0/DEANO0 = the dean's last death frames without a pool baked in.
+    # Doom's own zombiemen (POSS/SPOS) stay: the student and teacher are cute only.
     folder = os.path.join(ROOT, "art", "things_real")
     real = sorted(f for f in os.listdir(folder) if f.lower().endswith(".png")) if os.path.isdir(folder) else []
     if real:

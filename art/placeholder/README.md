@@ -12,9 +12,9 @@ so it's ours to use, and none of it is meant to ship.
   water = CELL/CELP, balloons = ROCK/BROK, backpack = BPAK, weapons = SHOT/MGUN/LAUN/CSAW/PLAS.
 - `c2-real.wad` has the same sprites in the gritty look. The real world keeps Doom's own sprites, so
   the game only takes from it what doom1.wad has no picture for (the dean, bubbles, water drops,
-  water pickups). The student and teacher are the exception: the script also writes their frames to
-  `art/things/` and `art/things_real/`, packed into the committed `art/cute-art.wad` and
-  `art/real-art.wad`, so they show in both worlds without running it. Both WADs are gitignored: run the script once after cloning. Without them weapons
+  water pickups). The script also writes the cute student and teacher frames to `art/things/`, packed
+  into the committed `art/cute-art.wad`, so they show in the cute world without running it (the
+  real world keeps Doom's zombiemen). Both WADs are gitignored: run the script once after cloning. Without them weapons
   4 and 5 shoot Doom's health bonus sprite.
 - `sprites/<thing>/` and `sprites/<thing>_real/` are the same pictures as PNGs.
   Weapon views are `sprites/<weapon>/idle_0.png` and `fire_0.png` at 320x180.
