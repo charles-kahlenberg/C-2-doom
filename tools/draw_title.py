@@ -6,8 +6,10 @@
 Both are 320x200, the game's screen. The kid with the glasses from the status
 bar face stands on a hill of rubble in the middle right. Behind on the left
 is the school on a sunny day in cute, and the lab's dark glass tower under a
-stormy sky in real. Teachers, students,
-the lab's scientists, its dog and a creature climb up at him, and the logo sits on top. The
+stormy sky in real. In cute, teachers, students, the lab's scientists, its dog
+and a creature climb up at him; in real it's Doom's own monsters from
+doom1.wad (zombiemen, shotgun guys, imps, a demon and a baron) in the same
+spots. The logo sits on top. The
 bottom left is kept quiet for the menu (START GAME, SETTINGS, CREDITS), which
 the game draws over the picture.
 
@@ -26,8 +28,10 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter  # noqa: E402
 import draw  # noqa: E402
 from draw import poly, ell, rect, ink, dot, stroke, render  # noqa: E402
 import figures  # noqa: E402
+import wad as WAD  # noqa: E402
 
 W, H = 320, 200
+DOOM = WAD.Wad(os.path.join(HERE, "..", "doom1.wad"))
 OUT = os.path.join(HERE, "..", "art", "title")
 
 
@@ -91,9 +95,25 @@ def student(style, leg, face):
     return figures.person(kind, leg=leg, arms="up", face=face)
 
 
+def logo_font(size):
+    """DejaVu Sans Bold: the Linux system copy, or the one matplotlib ships
+    (on Windows)."""
+    paths = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
+    try:
+        import matplotlib
+        paths.append(os.path.join(os.path.dirname(matplotlib.__file__), "mpl-data", "fonts", "ttf",
+                                  "DejaVuSans-Bold.ttf"))
+    except ImportError:
+        pass
+    for path in paths:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    raise SystemExit("needs DejaVuSans-Bold.ttf (install the DejaVu fonts or matplotlib)")
+
+
 def logo_mask(text, size, scale):
     """The logo's letters as a mask at render resolution (draw.SS)."""
-    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", size * scale)
+    font = logo_font(size * scale)
     box = font.getbbox(text)
     m = Image.new("L", (box[2] + 8 * scale, box[3] + 8 * scale), 0)
     ImageDraw.Draw(m).text((4 * scale, 0), text, font=font, fill=255)
@@ -239,8 +259,56 @@ def school():
     return p
 
 
+# The real picture's crowd: Doom's own monsters, one per spot of the cute
+# crowd (same order as in scene()). Lump name, whether to mirror it (Doom
+# draws its side views facing left, so the ones left of the kid are mirrored
+# to face him), and a nudge (dx, dy) off the cute figure's spot so the bigger
+# ones don't hide each other.
+REAL_CROWD = [
+    ("POSSF2F8", True, 0, 0),      # zombieman firing, where the tweed teacher is
+    ("TROOE2E8", False, 0, 0),     # imp winding up a fireball, for a scientist
+    ("SPOSA2A8", True, 4, 0),      # shotgun guy, for the sweater student
+    ("TROOA2A8", True, 0, 0),      # imp walking, for the cardigan teacher
+    ("SPOSF2F8", False, -12, -18), # shotgun guy firing, for the other scientist
+    ("POSSA2A8", False, -6, 0),    # zombieman, for the hoodie student
+    ("SARGF2", True, -14, 0),      # demon lunging, for the dog
+    ("BOSSF2", False, 8, 4),       # baron throwing, for the creature
+]
+SPRITE_SCALE = 1.1   # Doom's monsters a touch bigger, next to the big kid
+
+
+def doom_sprite(name, flip):
+    img, _, _ = WAD.decode_picture(DOOM.lump(name), DOOM.palette())
+    if flip:
+        img = img.transpose(Image.FLIP_LEFT_RIGHT)
+    img = img.resize((round(img.width * SPRITE_SCALE), round(img.height * SPRITE_SCALE)), Image.NEAREST)
+    # a little darker and bluer, to sit in the storm
+    r, g, b, a = img.split()
+    r = r.point(lambda v: int(v * .78))
+    g = g.point(lambda v: int(v * .80))
+    b = b.point(lambda v: int(min(255, v * .86 + 8)))
+    return Image.merge("RGBA", (r, g, b, a))
+
+
+def feet(parts):
+    """Where a placed figure stands: (center x, bottom y)."""
+    xs, ys = [], []
+    for q in parts:
+        g = q["geom"]
+        if q["kind"] == "ell":
+            xs += [g[0] - g[2], g[0] + g[2]]
+            ys += [g[1] + g[3]]
+        elif q["kind"] == "dot":
+            xs.append(g[0]); ys.append(g[1])
+        else:
+            xs += [x for x, _ in g]; ys += [y for _, y in g]
+    return (min(xs) + max(xs)) / 2, max(ys)
+
+
 def scene(look):
-    """Everything but the logo, back to front."""
+    """Everything but the logo, back to front, as three lists: what's behind
+    the crowd, the crowd's figures (each a list of parts), and the kid and
+    what's in front of him."""
     p = []
     if look == "cute":
         # a sunny day: blue sky, puffy clouds and a sun
@@ -287,16 +355,16 @@ def scene(look):
         (G("scientist", leg=.4, arms="up", face="ow"), .95, 266, 138, True),
         (student("hoodie", -.6, "mad"), .9, 230, 152, True),
     ]
-    for parts, s, x, y, flip in crowd:
-        p += move(parts, s, x, y, flip)
-    p += move(figures.dog(leg=.6, mouth="open", face="mad"), .9, 100, 164)
-    p += move(figures.creature(phase=.3, mouth="open", face="mad"), .95, 262, 126, True, 64)
+    figs = [move(parts, s, x, y, flip) for parts, s, x, y, flip in crowd]
+    figs.append(move(figures.dog(leg=.6, mouth="open", face="mad"), .9, 100, 164))
+    figs.append(move(figures.creature(phase=.3, mouth="open", face="mad"), .95, 262, 126, True, 64))
+    back, p = p, []
     # the hero on top
     p += move(kid(), 1.25, 182, 34)
     # a few grass tufts (cute) / embers (real) in the corners
     for x in (10, 30, 70, 100, 300, 312):
         p.append(stroke([(x, 198), (x + 2, 190)], 1, (60, 150, 60), (200, 90, 30)))
-    return p
+    return back, figs, p
 
 
 def rain(img, look):
@@ -317,7 +385,21 @@ def rain(img, look):
 def main():
     os.makedirs(OUT, exist_ok=True)
     for look in ("cute", "real"):
-        img = render(scene(look), (W, H), look, seed=7)
+        back, figs, front = scene(look)
+        if look == "cute":
+            img = render(back + [q for f in figs for q in f] + front, (W, H), look, seed=7)
+        else:
+            # the drawn background, then Doom's monsters standing where the
+            # cute crowd stands (farthest up the hill first), then the kid
+            img = render(back, (W, H), look, seed=7)
+            spots = []
+            for f, (lump, flip, dx, dy) in zip(figs, REAL_CROWD):
+                fx, fy = feet(f)
+                spots.append(((fx + dx, fy + dy), lump, flip))
+            for (fx, fy), lump, flip in sorted(spots, key=lambda t: t[0][1]):
+                spr = doom_sprite(lump, flip)
+                img.alpha_composite(spr, (int(fx - spr.width / 2), int(fy - spr.height)))
+            img.alpha_composite(render(front, (W, H), look, seed=8))
         bg = Image.new("RGBA", (W, H), (0, 0, 0, 255))
         bg.alpha_composite(img)
         img = bg

@@ -1,5 +1,10 @@
 # C^2 Doom
 
+## [⬇ Download the game (FakeDoom.exe, 64-bit Windows)](https://github.com/charles-kahlenberg/C-2-doom/raw/main/dist/FakeDoom.exe)
+
+One file, about 72 MB, with everything inside: download it and double-click to play. Windows may
+warn that it's from an unknown publisher; click "More info", then "Run anyway".
+
 Independent-study Doom clone in C#. Based on [kfdf/fake-doom](https://github.com/kfdf/fake-doom) (MIT, see LICENSE).
 
 **AI assistance:** Claude (Anthropic's AI assistant) helped with this project's placeholders and
