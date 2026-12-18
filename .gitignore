@@ -9,6 +9,8 @@ bin
 !floors.wad
 !art/cute-art.wad
 !art/real-art.wad
+!art/placeholder/c2-cute.wad
+!art/placeholder/c2-real.wad
 __pycache__/
 settings.txt
 dist/*
