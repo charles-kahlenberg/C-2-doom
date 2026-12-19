@@ -6,6 +6,15 @@
 // straight into a uint array, the same `pixels` format Program.cs puts on screen.
 // MapWorldToCanvasX/Y convert map units to pixel positions. (Screen y grows DOWN,
 // map y grows UP, which is why Y is flipped.)
+//
+// ----------------------------------------------------------------------------
+// ORIGIN AND CHANGES
+// Started from Map.cs in kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// Changed for C^2 Doom: projectiles and live monsters are drawn as dots, and
+// the dot drawing moved into DrawDot so the player dot uses it too.
+// Major changes below are marked "C2 NEW:" (code added for C^2 Doom) or
+// "C2 CHANGE:" (original code that was changed). Search for "C2 " to find them.
+// ----------------------------------------------------------------------------
 // ============================================================================
 class MapRenderer {
   Scene scene;
@@ -58,6 +67,8 @@ class MapRenderer {
     return padding <= x && x < canvasWidth  - padding &&
            padding <= y && y < canvasHeight - padding;
   }
+  // C2 NEW: DrawDot, split out of the original's player-dot code so projectiles and
+  //   monsters can use it.
   // A filled square centered on canvas point (x, y), reaching `size` pixels each
   // way. Returns false (and draws nothing) if it would stick off the canvas.
   bool DrawDot(double x, double y, int size, uint color) {
@@ -106,6 +117,7 @@ class MapRenderer {
       DrawLine(x1, y1, x2, y2, color);
     }
     int size = Math.Max(1, canvasWidth / 320);
+    // C2 NEW: projectile and monster dots.
     // Projectiles: yellow dots, so they stand out from the pinkish walls.
     // Colors here are 0xAABBGGRR, so yellow (red ff, green ff, blue 00) is
     // written 0xff 00 ff ff.
@@ -118,6 +130,7 @@ class MapRenderer {
     }
     double px0 = MapWorldToCanvasX(player.x);
     double py0 = MapWorldToCanvasY(player.y);
+    // C2 CHANGE: uses DrawDot.
     if (DrawDot(px0, py0, size, 0xffffffff)) {
       double px1 = px0 + 6 * size * player.losDx;
       double py1 = py0 - 6 * size * player.losDy;

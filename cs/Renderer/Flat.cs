@@ -4,6 +4,15 @@
 // because along a row the floor is all at the same distance, so one row is a
 // cheap straight walk across the texture. FlatRenderer collects the rows next to
 // each wall as walls are drawn; DrawFlatRow draws one row.
+//
+// ----------------------------------------------------------------------------
+// ORIGIN AND CHANGES
+// Started from Renderer/Flat.cs in kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// Changed for C^2 Doom: a floor row is redrawn when its pixels change, not
+// only its name, so the cute/real switch shows up at once.
+// Major changes below are marked "C2 NEW:" (code added for C^2 Doom) or
+// "C2 CHANGE:" (original code that was changed). Search for "C2 " to find them.
+// ----------------------------------------------------------------------------
 // ============================================================================
 partial class Renderer {
   void DrawFlatRow(
@@ -40,6 +49,7 @@ partial class Renderer {
       double surfaceHeight = isCeiling ? sector.ceilingHeight : sector.floorHeight;
       double newHeight = renderer.player.height - surfaceHeight;
       var newTexture = isCeiling ? sector.ceilingTexture : sector.floorTexture;
+      // C2 CHANGE: compares the pixels as well as the name.
       // The pixels too, not just the name: the same flat name has a real and a
       // cute picture, and comparing names alone kept last frame's world's
       // floor after V or a slip until the view crossed into another flat.

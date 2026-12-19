@@ -5,6 +5,25 @@
 // Map coordinates are Doom "map units": x grows east, y grows north
 // (like a math graph, NOT like screen pixels where y grows downward).
 // A wall texture pixel is about 1 unit; the player's eyes are 41 units up.
+//
+// ----------------------------------------------------------------------------
+// ORIGIN AND CHANGES
+// Started from Player.cs in kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// The original was a free camera with no collision: arrow keys to move and
+// turn, Alt to strafe, look up/down, zoom. That code is still here (Steps A
+// and B, look up/down, zoom, the start position, eye height).
+// Changed or added for C^2 Doom:
+//   - angle is a double and the facing arrow uses Math.Cos/Sin, so mouse look
+//     turns smoothly (the original used a whole-degree lookup table)
+//   - WASD strafing and mouse look (Steps B2-B4)
+//   - collision with walls, steps, low gaps and monsters (PushApart,
+//     PushOutOfWalls, ClosestPointOnWall)
+//   - health, damage, death and footsteps
+//   - weapons, ammo, firing, melee (hug) and throwables (Steps E-G)
+//   - using doors, lifts and exits, item pickups, damaging floors (Steps H-J)
+// Major changes below are marked "C2 NEW:" (code added for C^2 Doom) or
+// "C2 CHANGE:" (original code that was changed). Search for "C2 " to find them.
+// ----------------------------------------------------------------------------
 // ============================================================================
 class Player {
   // The map the player is in. Needed to look up which room (sector) they're standing in.
@@ -24,12 +43,15 @@ class Player {
   // C#: "int" = a whole number, no decimals.
   public int sectorIdx;
 
+  // C2 CHANGE: angle was an int in the original.
   // angle     — which way the player faces in degrees, kept in 0..360: 0 = east, 90 = north,
   //             180 = west, 270 = south (counter-clockwise, like in math class).
   //             A double (not an int) so small mouse movements add up instead of
   //             being rounded away to 0.
   public double angle;
 
+  // C2 NEW (down to the constructor): body radius, health, HUD face state, weapons,
+  //   ammo and pickups.
   // The player's "body": how close (in map units) they can get to a wall.
   // Without it your eyes could touch the wall, and the renderer can't draw
   // a wall that's right on the camera, so you'd see through it. Doom uses 16.
@@ -153,6 +175,7 @@ class Player {
     y = thing.y;
     angle = thing.angle;
     fov = 2;
+    // C2 NEW: starting health and candy, and floor 1's fists-only opening.
     // Every run starts the same: 100 health and 20 candy. (Until Dec 13, XP
     // saved in save.txt added 10 health a level; an old save.txt is ignored.)
     maxHealth = 100;
@@ -165,6 +188,7 @@ class Player {
     }
   }
 
+  // C2 NEW: taking damage.
   // Called by monsters and fireballs (and slime floors) when they hurt you.
   // fromX/fromY: where the hit came from (a monster, a fireball), so the status
   // bar face can flinch toward it. Slime and other hits without a source leave
@@ -194,6 +218,7 @@ class Player {
   public const double StepDistance = 160, StepVolume = 0.35;
   double stepLeft = StepDistance;
   public void Update(InputState input) {
+    // C2 NEW (down to Step A): timers and death.
     if (hurtTimer > 0) hurtTimer--;
     if (pickupTimer > 0) pickupTimer--;
     if (flashTimer > 0) flashTimer--;
@@ -247,6 +272,7 @@ class Player {
       }
     }
     // --- Step B2: strafe with A / D ----------------------------------------
+    // C2 NEW: Steps B2-B4, A/D strafing and mouse look.
     if (input.strafeRight) {
       dx += losDy;
       dy -= losDx;
@@ -284,6 +310,7 @@ class Player {
       // Move first, even if that puts us a little inside a wall's radius...
       x += dx / len * speed;
       y += dy / len * speed;
+      // C2 NEW: collision. The original moved you straight through walls.
       // ...then shove ourselves back out: first out of monsters, then out of
       // walls (walls go last so a monster can never push us into one).
       // See PushApart and PushOutOfWalls below.
@@ -293,6 +320,7 @@ class Player {
       PushOutOfWalls(scene, ref x, ref y, radius, scene.sectors[sectorIdx].floorHeight);
     }
     // --- Footsteps: one every StepDistance units actually walked --------------
+    // C2 NEW: footsteps.
     // Walking into a wall moves you nowhere, so it makes no steps; creeping
     // (Shift) makes them slowly. The sound is Sounds.Step (see Sounds.cs).
     // A teleport or a new floor jumps far, so one frame counts 40 units at most.
@@ -324,6 +352,7 @@ class Player {
     }
 
     // --- Step D: bookkeeping for the renderer -------------------------------
+    // C2 CHANGE: the original read Scene.Sins[angle], a whole-degree table.
     // Recompute the line-of-sight arrow from the angle.
     // (cos, sin) of the angle is the facing arrow: cos(0°) = 1, sin(0°) = 0 → east.
     // C#: Math.Cos / Math.Sin work in radians, not degrees. A full circle is
@@ -341,6 +370,8 @@ class Player {
     height = Math.Min(sector.floorHeight + 41, sector.ceilingHeight - 1);
 
     // --- Step E: fire (or swing) the weapon in your hands ---------------------
+    // C2 NEW: Steps E-J and everything below them (weapons, melee, throwables,
+    //   use/doors/exits, pickups, damaging floors and the collision helpers).
     // C#: `x--` subtracts 1 from x.
     if (fireCooldown > 0) fireCooldown--;
     var w = CurrentWeapon;

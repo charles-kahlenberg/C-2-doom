@@ -4,6 +4,10 @@
 // Three numbers, each 0..10, kept in settings.txt next to the game's WAD
 // (one "name=value" line each; a missing or broken file just means defaults).
 // The defaults match how the game sounded and turned before there was a menu.
+//
+// ----------------------------------------------------------------------------
+// NEW FILE for C^2 Doom: not part of kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// ----------------------------------------------------------------------------
 // ============================================================================
 using System.IO;
 

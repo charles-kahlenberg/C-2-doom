@@ -6,6 +6,11 @@
 // rebuilding the renderers.
 // C#: `public int NodeCount => ...` is an "expression-bodied property": a value
 // that is calculated every time it's read.
+//
+// ----------------------------------------------------------------------------
+// ORIGIN: Renderers.cs from kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// The code is unchanged in C^2 Doom; only the explanatory comments were added.
+// ----------------------------------------------------------------------------
 // ============================================================================
 class Renderers {
   Scene scene;

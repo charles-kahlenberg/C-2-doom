@@ -4,6 +4,11 @@
 // "visplanes"). Toggle it off with B to compare. You can ignore this file.
 // C#: blockPool reuses BlockRenderer objects instead of making new ones every
 // frame, so the garbage collector has less to clean up.
+//
+// ----------------------------------------------------------------------------
+// ORIGIN: Renderer/Block.cs from kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// The code is unchanged in C^2 Doom; only the explanatory comments were added.
+// ----------------------------------------------------------------------------
 // ============================================================================
 partial class Renderer {
   Stack<BlockRenderer> blockPool = [];

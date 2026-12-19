@@ -8,6 +8,11 @@
 //                    read the next number and move forward.
 //   Picture        — a Doom image (sprite or patch), stored column by column as
 //                    "posts": vertical runs of pixels with transparent gaps between.
+//
+// ----------------------------------------------------------------------------
+// ORIGIN: Wad/Types.cs from kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// The code is unchanged in C^2 Doom; only the explanatory comments were added.
+// ----------------------------------------------------------------------------
 // ============================================================================
 using System.Buffers;
 using System.IO;

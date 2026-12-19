@@ -12,6 +12,10 @@
 //   Scene.LinkThings         → copies each one into a spare Thing slot, so the
 //                              3D view draws it like any other sprite
 //   MapRenderer              → draws them as yellow dots on the Tab map
+//
+// ----------------------------------------------------------------------------
+// NEW FILE for C^2 Doom: not part of kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// ----------------------------------------------------------------------------
 // ============================================================================
 class Projectile {
   // x, y — position on the map. z — height of its middle above the map's zero level.

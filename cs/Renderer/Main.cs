@@ -15,6 +15,14 @@
 // Because walls are drawn nearest-first, every screen column is filled exactly once.
 // `mask` is a bit per column that remembers which columns are full.
 // The math is explained in the README.
+//
+// ----------------------------------------------------------------------------
+// ORIGIN AND CHANGES
+// Started from Renderer/Main.cs in kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// Changed for C^2 Doom: the cute world is always drawn fullbright.
+// Major changes below are marked "C2 NEW:" (code added for C^2 Doom) or
+// "C2 CHANGE:" (original code that was changed). Search for "C2 " to find them.
+// ----------------------------------------------------------------------------
 // ============================================================================
 partial class Renderer {
   Scene scene;
@@ -137,6 +145,7 @@ partial class Renderer {
   }
   public void Update(InputState input) {
     noblock = input.noblock;
+    // C2 CHANGE: the cute world is always fullbright.
     // The cute world is a drawing on paper: it ignores room lighting so the paper
     // stays white. The real world keeps Doom's dark rooms.
     fullbright = input.fullbright || Scene.cute;

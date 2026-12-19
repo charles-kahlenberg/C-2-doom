@@ -7,6 +7,15 @@
 // Wall textures are assembled from several "patches" listed in TEXTURE1/TEXTURE2.
 // If a lump isn't found, the `fallback` WAD underneath is asked (that's how PWADs
 // override only the parts they change).
+//
+// ----------------------------------------------------------------------------
+// ORIGIN AND CHANGES
+// Started from Wad/Reader.cs in kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// Added for C^2 Doom: onlyNew layering (keep only what the WAD underneath
+// lacks), HasSprite, ReadLump and ReadPicture.
+// Major changes below are marked "C2 NEW:" (code added for C^2 Doom) or
+// "C2 CHANGE:" (original code that was changed). Search for "C2 " to find them.
+// ----------------------------------------------------------------------------
 // ============================================================================
 using System.IO;
 
@@ -18,6 +27,7 @@ class WadReader {
   Dictionary<ShortString, TextureDef> textureDefLookup = [];
   Dictionary<ShortString, Picture> patchCache = new() { [default] = Picture.Empty };
   WadReader fallback;
+  // C2 CHANGE: onlyNew added.
   // onlyNew = keep only what the WAD underneath doesn't already have: lumps,
   // flats and textures it lacks, and sprites whose 4-letter name it has none
   // of. That's how the placeholder c2-real.wad adds the dean, bubbles and
@@ -103,8 +113,10 @@ class WadReader {
         }
       }
     }
+    // C2 NEW: drop what the WAD underneath already has (onlyNew).
     if (onlyNew && fallback != null) DropWhatFallbackHas();
   }
+  // C2 NEW (down to DropWhatFallbackHas): helpers for onlyNew.
   bool Has(ShortString name, LumpType type) =>
     directoryLookup.ContainsKey((name, type)) || fallback != null && fallback.Has(name, type);
   bool HasTextureDef(ShortString name) =>
@@ -220,6 +232,7 @@ class WadReader {
     using var lump = new Lump(file, entry);
     return lump.ReadBytes(lump.Length);
   }
+  // C2 NEW: HasSprite, ReadLump and ReadPicture.
   // true if a sprite picture with this name exists (here or in the WAD underneath).
   public bool HasSprite(ShortString name) {
     return directoryLookup.ContainsKey((name, LumpType.Sprite)) ||

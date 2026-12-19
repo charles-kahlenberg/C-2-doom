@@ -5,6 +5,11 @@
 // or behind walls that are already drawn (IsNodeChildVisible).
 // ProjectLineSegmentEdges turns a wall's two map points into screen columns plus
 // distances, using dot products with the player's line of sight.
+//
+// ----------------------------------------------------------------------------
+// ORIGIN: Renderer/Node.cs from kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// The code is unchanged in C^2 Doom; only the explanatory comments were added.
+// ----------------------------------------------------------------------------
 // ============================================================================
 partial class Renderer {
   record struct EdgesProj(short col1, short col2, double dist1, double dist2);

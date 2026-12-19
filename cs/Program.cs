@@ -11,6 +11,28 @@
 // plus InputState at the bottom of this file.
 //
 // Comments starting with "C#:" explain a language feature; the rest explain the game.
+//
+// ----------------------------------------------------------------------------
+// ORIGIN AND CHANGES
+// Started from Program.cs in kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom),
+// a Doom renderer that keeps non-rendering features to a minimum (its README).
+// Kept from the original: loading the WAD and PWADs, the palettes, the window,
+// the multi-threaded render loop, the Space slow-motion view, Tab map and the
+// debug keys (zoom, lighting, block renderer, resolution, threads).
+// Changed or added for C^2 Doom:
+//   - layered WADs: placeholder art, our real-world art, floors.wad, the cute
+//     world's WADs, and a start map on the command line
+//   - title screen, settings, sound effects and background music
+//   - FPS controls: WASD, A/D strafe, mouse look, fire, hug, use, throwables,
+//     weapon switching (1-5, mouse wheel); debug doors moved D -> P, look
+//     up/down moved Q/A -> R/F
+//   - game flow: exits load the next floor, winning, restarting after death
+//   - the cute/real world switch (V) and slips (Slips.cs)
+//   - weapon sprite, Doom-style status bar, HUD face, screen flashes; the
+//     original's debug text overlay was removed
+// Major changes below are marked "C2 NEW:" (code added for C^2 Doom) or
+// "C2 CHANGE:" (original code that was changed). Search for "C2 " to find them.
+// ----------------------------------------------------------------------------
 // ============================================================================
 
 // C#: `using X;` lets you write `File` instead of `System.IO.File`.
@@ -38,6 +60,8 @@ if (args.Length > 0) {
   doomVersion = int.Parse(args[0]);
 }
 
+// C2 CHANGE: the original had only OpenWad, which searched the parent folders itself.
+//   The search moved into FindFile so art and music are found the same way.
 // Looks for a file named `name` in the folder the game runs from, then in each
 // parent folder, and returns its full path. That way doom1.wad and art/... in
 // the repo root are found from cs/bin/Debug/...
@@ -65,6 +89,9 @@ var wad = new WadReader(OpenWad(doomVersion switch {
   2 => "doom2.wad",
   _ => "doom1.wad",
 }));
+// C2 NEW (down to section 2): layered WADs for placeholder art, our real-world art,
+//   floors.wad and the cute world, plus a start map on the command line. The original
+//   only layered the PWADs named on the command line.
 // Any further arguments are PWADs ("patch WADs": custom maps or art) or a map
 // to start on: `dotnet run -- 0 E1M3` starts on floor 3, `dotnet run -- 0 my.wad`
 // layers my.wad on top. A PWAD only needs what it changes; anything it doesn't
@@ -113,6 +140,8 @@ cuteWad = layerOptional("art/cute-art.wad", cuteWad);
 // 2. Load the first map
 // ---------------------------------------------------------------------------
 
+// C2 CHANGE: firstMap and startMap replace the fixed first map, and Scene also gets the
+//   cute WAD.
 // Doom 1 maps are named E<episode>M<map> (E1M1); Doom 2 maps are MAP01, MAP02...
 // firstMap is floor 1: where every run starts, and where you go back to when you die.
 string firstMap = doomVersion == 2 ? "MAP01" : "E1M1";
@@ -139,6 +168,8 @@ for (int i = 0; i < overbrightPalette.Length; i++) {
   b = Math.Min(0xff, (b + 30) * 3 / 2);
   overbrightPalette[i] =  0xff000000 | b << 16 | g << 8 | r;
 }
+// C2 CHANGE: O used to swap the palette directly; now it sets brighten, and the cute
+//   world always uses the normal palette (see the game loop).
 // The real world starts brightened (O toggles it). The cute world always uses
 // the normal palette: brightening it washes the paper drawings out to white.
 bool brighten = true;
@@ -149,6 +180,8 @@ var palette = overbrightPalette;   // the palette currently in use
 // `new` creates an object from a class.
 var input = new InputState();
 var player = new Player(scene);
+// C2 CHANGE: the 3D view used to fill the whole 320x200 screen; it now stops at row
+//   168, leaving room for the status bar.
 // The screen is Doom's 320×200: the 3D view is the top 320×168 of it, drawn on
 // 1 thread, and the status bar fills the 32 rows under it (see drawStatusBar).
 // PageUp/PageDown change the resolution; Home/End change the thread count.
@@ -159,6 +192,7 @@ var renderers = new Renderers(scene, player, 320, barTop, 1);
 // 3. Open the window (Raylib handles the window, keyboard, mouse and drawing)
 // ---------------------------------------------------------------------------
 Raylib.InitWindow(renderers.width * 2, renderers.width * 2 * 200 / 320, "Fake Doom");
+// C2 NEW: mouse look.
 // Hide the mouse pointer and lock it to the window, so it can move forever
 // (for mouse look) without hitting the edge of the screen.
 Raylib.DisableCursor();
@@ -166,6 +200,8 @@ Raylib.DisableCursor();
 Raylib.SetWindowState(ConfigFlags.ResizableWindow | ConfigFlags.MaximizedWindow);
 // Doom ran at 35 frames per second, and all movement speeds assume that.
 Raylib.SetTargetFPS(35);
+// C2 NEW: settings, sound effects and music (GameSettings.cs, Sounds.cs,
+//   BackgroundMusic.cs).
 // Sound effects come from the WAD too (see Sounds.cs).
 // The title screen's settings (music and sound volume, mouse speed) live in
 // settings.txt next to doom1.wad.
@@ -178,6 +214,8 @@ BackgroundMusic.Init(findArt, findArtFolder);
 // Each frame: renderer fills `pixels` → copied into `canvas` → stretched to the window.
 var canvas = Raylib.LoadRenderTexture(renderers.width, renderers.height);
 var pixels = new uint[renderers.width * renderers.height];
+// C2 NEW (down to wadPicture): loading the weapon sprites, HUD faces, the status bar
+//   and its numbers.
 // The weapon you hold, drawn on top of the 3D view (see drawWeaponAndHud).
 // Every picture has two looks: [0] = real, from a folder ending in _real
 // (the crossbow), and [1] = cute (the slingshot). Art in art/ wins; until there
@@ -279,6 +317,8 @@ var (position, scale) = getPositionAndScale();
   float windowWidth = Raylib.GetRenderWidth();
   float windowHeight = Raylib.GetRenderHeight();
   float canvasWidth = canvas.Texture.Width;
+  // C2 CHANGE: always 320x200 (the view plus the status bar), not the canvas's own
+  //   height.
   float canvasHeight = canvasWidth * 200 / 320;
   if (windowWidth / windowHeight > canvasWidth / canvasHeight) {
     float scale = windowHeight / canvasHeight;
@@ -291,6 +331,8 @@ var (position, scale) = getPositionAndScale();
   }
 }
 
+// C2 CHANGE: the original's debug overlay (displayText and a stopwatch) was removed
+//   here; `won` is new.
 bool won = false;            // you exited the last floor
 bool showMap = false;        // Tab: overhead map instead of the 3D view
 string newMapName = "";      // map name being typed with number keys
@@ -298,6 +340,8 @@ string newMapName = "";      // map name being typed with number keys
 var pipe1 = new BlockingCollection<object>();
 var pipe2 = new BlockingCollection<object>();
 
+// C2 CHANGE: loading a map moved out of the game loop into loadMap, which can carry
+//   health, ammo and weapons to the next floor. nextMapName is new.
 // Loads map `name` with a fresh Scene and Player. keepStats = carry health and
 // candy over (going to the next floor), or start fresh (a new run after dying).
 void loadMap(string name, bool keepStats) {
@@ -337,6 +381,7 @@ string nextMapName() {
   return $"E{mapName[1]}M{(map == 9 ? 4 : map + 1)}";
 }
 
+// C2 NEW: the title screen (and the block at the top of the game loop).
 // The title screen (TitleScreen.cs) comes first, unless a map was named on
 // the command line (`dotnet run -- 0 E1M3` jumps straight in, as before).
 // On the title the mouse pointer shows, and Esc goes back a page instead of
@@ -382,6 +427,7 @@ while (!Raylib.WindowShouldClose() && !TitleScreen.quit) {
   if (Raylib.IsKeyPressed(KeyboardKey.O)) {
     brighten = !brighten;
   }
+  // C2 NEW: V switches between the cute and real worlds.
   if (Raylib.IsKeyPressed(KeyboardKey.V)) {
     // Swap every texture, sprite and sound: real ↔ cute. On floors 2-6 the
     // real world still slips through now and then (see Slips.cs).
@@ -390,6 +436,7 @@ while (!Raylib.WindowShouldClose() && !TitleScreen.quit) {
   if (Raylib.IsKeyPressed(KeyboardKey.Tab)) {
     showMap = !showMap;
   }
+  // C2 CHANGE: this was D in the original; D now strafes.
   if (Raylib.IsKeyPressed(KeyboardKey.P)) {
     input.doorsOpen = !input.doorsOpen;     // debug: open every door / lower every lift
   }
@@ -404,6 +451,8 @@ while (!Raylib.WindowShouldClose() && !TitleScreen.quit) {
   input.decResolution = Raylib.IsKeyPressed(KeyboardKey.PageDown);
   input.incThreads = Raylib.IsKeyPressed(KeyboardKey.Home);
   input.decThreads = Raylib.IsKeyPressed(KeyboardKey.End);
+  // C2 CHANGE: W and S added; look up/down moved from Q/A to R/F (Q is now hug, A
+  //   strafes).
   // Held keys: movement. `||` means "or" — arrow keys OR numpad both work.
   // C#: KeyboardKey.Up is an "enum" value: a named constant for a key code.
   input.forward = Raylib.IsKeyDown(KeyboardKey.Up) || Raylib.IsKeyDown(KeyboardKey.Kp8) || Raylib.IsKeyDown(KeyboardKey.W);
@@ -416,6 +465,8 @@ while (!Raylib.WindowShouldClose() && !TitleScreen.quit) {
   input.zoomOut = Raylib.IsKeyDown(KeyboardKey.X);
   input.creep = Raylib.IsKeyDown(KeyboardKey.LeftShift);
   input.strafe = Raylib.IsKeyDown(KeyboardKey.LeftAlt);
+  // C2 NEW (down to the Space key): A/D strafe, mouse look, fire, hug, use and
+  //   throwables.
   input.strafeLeft = Raylib.IsKeyDown(KeyboardKey.A);
   input.strafeRight = Raylib.IsKeyDown(KeyboardKey.D);
   // Mouse look: how far the mouse moved since last frame, in pixels.
@@ -443,6 +494,7 @@ while (!Raylib.WindowShouldClose() && !TitleScreen.quit) {
     Array.Fill(pixels, palette[120]);
     renderers.HoldingSpaceCallback = drawSceneCallback;
   }
+  // C2 NEW: weapon switching with the mouse wheel.
   // Mouse wheel: next / previous weapon you have.
   float wheel = Raylib.GetMouseWheelMove();
   if (wheel != 0 && !showMap) {
@@ -460,6 +512,8 @@ while (!Raylib.WindowShouldClose() && !TitleScreen.quit) {
     if (key == 0) break;
     int keyNum = key - (int)KeyboardKey.Zero;
     if (keyNum < 0 || keyNum > 9) continue;
+    // C2 CHANGE: number keys only picked a map in the original; now they pick a weapon
+    //   unless the Tab map is open.
     if (!showMap) {
       player.SelectWeapon(keyNum - 1);
       continue;
@@ -481,6 +535,8 @@ while (!Raylib.WindowShouldClose() && !TitleScreen.quit) {
     }
   }
   // --- Update the world -------------------------------------------------------
+  // C2 NEW: slips, positional sound and music every frame. Below, scene.Update also
+  //   takes the player now.
   // Three cases:
   //   1. still typing a map name (or none)   → normal frame
   //   2. finished typing but name is invalid → forget it, normal frame
@@ -506,6 +562,7 @@ while (!Raylib.WindowShouldClose() && !TitleScreen.quit) {
     loadMap(newMapName, true);
     newMapName = "";
   }
+  // C2 NEW: exits, winning, and restarting after death.
   // Reached an exit: on to the next floor, keeping health and candy.
   // No next floor means you beat the game.
   if (player.exited) {
@@ -569,6 +626,7 @@ while (!Raylib.WindowShouldClose() && !TitleScreen.quit) {
 }
 // The loop ended (window closed): free the textures and close the window.
 Raylib.UnloadRenderTexture(canvas);
+// C2 NEW: free the title, weapon and HUD textures, and close the audio.
 TitleScreen.Unload();
 foreach (var (idle, fire) in weaponTextures.SelectMany(look => look)) {
   Raylib.UnloadTexture(idle);
@@ -628,10 +686,13 @@ void drawPixels() {
   Raylib.BeginDrawing();
   Raylib.ClearBackground(Color.DarkGray);
   Raylib.DrawTextureEx(canvas.Texture, position, 0, scale, Color.White);
+  // C2 CHANGE: the original drew its debug text here.
   drawWeaponAndHud(showMap);
   Raylib.EndDrawing();
 }
 
+// C2 NEW (down to hudText): the weapon sprite, status bar, HUD face, screen flashes and
+//   messages.
 // The weapon sprite, the status bar, then screen flashes and messages on top.
 // All positions are in "Doom pixels": the screen is 320 × 200 of them, whatever
 // the window size or the PageUp/PageDown resolution. `px` converts Doom pixels
@@ -837,6 +898,8 @@ void hudText(string text, int x, int y, int fontSize) {
   }
   Raylib.DrawText(text, x, y, fontSize, ink);
 }
+// C2 CHANGE: strafeLeft/Right, fire, hug, use, throwBalloon, throwGlow and the mouse
+//   fields were added.
 // What the player is pressing this frame. The game loop fills it in from the
 // keyboard; Player, Scene and Renderers read it. Keeping input in one object
 // means the rest of the code never calls Raylib directly — it just asks

@@ -11,6 +11,10 @@
 //   21, 62, 122-123 switch: lowers every lift sector with the line's tag (E)
 //   10, 88, 120-121 walk-over line: lowers the tagged lifts when you cross it
 // (26-28 and 32-34 are Doom's key doors; there are no keys here, so they just open.)
+//
+// ----------------------------------------------------------------------------
+// NEW FILE for C^2 Doom: not part of kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// ----------------------------------------------------------------------------
 // ============================================================================
 class Movers {
   // One moving sector. `dir` is +1 while the door opens / the lift comes up,

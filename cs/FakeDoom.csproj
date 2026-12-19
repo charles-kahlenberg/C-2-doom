@@ -1,4 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ORIGIN AND CHANGES: started from FakeDoom.csproj in kfdf/fake-doom (MIT,
+       https://github.com/kfdf/fake-doom). C^2 Doom replaced its native AOT publish
+       (PublishAot) with a self-contained single .exe, hid the console window in
+       Release builds, and packs the game data (the WADs and art/) into the .exe. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <!-- no black console window behind the shipped game -->

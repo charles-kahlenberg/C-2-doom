@@ -6,6 +6,16 @@
 // floaters so see-through walls and sprites overlap correctly.
 // Things have up to 8 rotations: which picture is shown depends on the angle
 // between the thing and the player.
+//
+// ----------------------------------------------------------------------------
+// ORIGIN AND CHANGES
+// Started from Renderer/Thing.cs in kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// Changed for C^2 Doom: a thing can carry its own animation and frame, can
+// float at its own height (projectiles), flashes when hit, and cute sprites
+// drawn facing you are never mirrored.
+// Major changes below are marked "C2 NEW:" (code added for C^2 Doom) or
+// "C2 CHANGE:" (original code that was changed). Search for "C2 " to find them.
+// ----------------------------------------------------------------------------
 // ============================================================================
 partial class Renderer {
   void RenderThingsAndFloaters() {
@@ -63,6 +73,8 @@ partial class Renderer {
         double proj = (thing.x - player.x) * player.losDy - (thing.y - player.y) * player.losDx;
         double scale = projDist / dist;
         int spriteAngle = 0;
+        // C2 CHANGE: a thing can carry its own animation (monsters, projectiles); the
+        //   original always used its type's.
         // C#: `a ?? b` = a, unless a is null, then b.
         var thingInfo = thing.anim ?? ThingType.Data[thing.type];
         if (thingInfo.multiangle) {
@@ -76,9 +88,11 @@ partial class Renderer {
           spriteAngle = thingProj >= 0 ? (quar ? 0 : 1) : (quar ? 3 : 2);
           if (thingDist >= 0) spriteAngle = 7 - spriteAngle;
         }
+        // C2 CHANGE: ...and its own frame.
         int frameIdx = thing.anim != null ? thing.animFrame :
           (scene.frameCount + thingIdx & 0x1f) * thingInfo.sprites.Length >> 5;
         var (spriteName, mirror) = thingInfo.sprites[frameIdx][spriteAngle];
+        // C2 NEW: cute sprites drawn facing you are never mirrored.
         if (Scene.cute && scene.cuteFacingOnly.Contains(spriteName)) mirror = false;
         var sprite = scene.sprites[spriteName];
         spriteCanvasLeft = (proj - sprite.leftOffset) * scale + midline;
@@ -103,6 +117,7 @@ partial class Renderer {
     
     var sprite = scene.sprites[spriteName];
     ref var sector = ref scene.sectors[thing.sectorIdx];
+    // C2 CHANGE: a thing with its own height (a projectile) floats at z.
     double spriteWorldBottom =
       thing.hasZ ? thing.z - sprite.height / 2.0 :
       hanging ? sector.ceilingHeight - sprite.height : sector.floorHeight;
@@ -118,6 +133,7 @@ partial class Renderer {
     short columnUpto = (short)Math.Clamp(Math.Ceiling(canvasRight), 0, viewportWidth);
 
     var colormap = transparent ? scene.spectreColormap : GetColormap(sector.colormapIndex, dist);
+    // C2 NEW: hit flash.
     if (thing.flashUntil > scene.frameCount) colormap = scene.hitFlashColormap;
     double colCanvasToSprite = sprite.width / (canvasRight - canvasLeft);
     double rowSpriteToCanvas = (spriteCanvasBottom - spriteCanvasTop) / sprite.height;

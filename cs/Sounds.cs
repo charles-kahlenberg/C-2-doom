@@ -10,6 +10,10 @@
 // can't read that, but it can read a .wav file, and a .wav is just a 44-byte
 // header in front of exactly those same bytes. So we write the header
 // ourselves, in memory, and hand Raylib the result.
+//
+// ----------------------------------------------------------------------------
+// NEW FILE for C^2 Doom: not part of kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// ----------------------------------------------------------------------------
 // ============================================================================
 using System.IO;
 using Raylib_cs;

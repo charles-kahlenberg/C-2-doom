@@ -25,6 +25,10 @@
 // With no files, the game is just quiet. The real song keeps going under the
 // cute music (turned down), so a slip lets you hear it straight away; the cute
 // song pauses during the slip and carries on where it was after.
+//
+// ----------------------------------------------------------------------------
+// NEW FILE for C^2 Doom: not part of kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// ----------------------------------------------------------------------------
 // ============================================================================
 using System.IO;
 using System.Text.RegularExpressions;

@@ -14,6 +14,29 @@
 //              (pieces of linedefs), so the renderer can draw front-to-back fast.
 //
 // Doom maps are 2D with heights: there are no rooms on top of rooms.
+//
+// ----------------------------------------------------------------------------
+// ORIGIN AND CHANGES
+// Started from Scene.cs in kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// Kept from the original: reading the map, the BSP setup (extended nodes,
+// adjacent sectors, segment precompute), texture loading, light effects,
+// scrolling and animated textures, FindSectorIdx, and the debug toggle that
+// opens every door.
+// Changed or added for C^2 Doom:
+//   - two sets of art per map, real and cute (class ArtSet), picked by
+//     Scene.cute
+//   - linking things into the BSP tree moved into LinkThings() and runs
+//     every frame, since monsters and projectiles move; extra thing slots
+//     for projectiles, sleep Z's and blood piles
+//   - monsters, projectiles, movers (doors and lifts) and the boss win
+//   - floor 1's fists-only opening (locked doors, slingshot drop)
+//   - line, path and sight checks: Crosses, LineBlocks, PathBlocked, CanSee,
+//     LowestAdjacentCeiling/Floor
+//   - sprite sizes and animations (SpriteRadius, DrawnSize, Anim), the hit
+//     flash colormap; Update() takes the player
+// Major changes below are marked "C2 NEW:" (code added for C^2 Doom) or
+// "C2 CHANGE:" (original code that was changed). Search for "C2 " to find them.
+// ----------------------------------------------------------------------------
 // ============================================================================
 class Scene {
   // C#: `Vertex[]` is an array — a fixed-size list. The code refers to map
@@ -26,6 +49,8 @@ class Scene {
   public Sector[] sectors;
   public Segment[] segments;
   public Thing[] things;
+  // C2 CHANGE: the original had one set of these image dictionaries; now there are two
+  //   ArtSets (real and cute) and these properties pick one.
   // Images used by this map, looked up by their 8-letter name. Every image is
   // loaded twice, once per world (see ArtSet at the bottom of this file):
   // `real` (Doom's own art: what's really there) and `cuteArt` (the kid's
@@ -57,6 +82,8 @@ class Scene {
   Dictionary<int, (short origIdx, short maxIdx)> dynamicLightSectors = [];
   (int sectorIdx1, int sectorIdx2, int sidedefIdx)[] adjSectors;
   public int frameCount;   // frames since the map loaded; drives animations
+  // C2 NEW (down to DoorLocked): projectiles, monsters, extra thing slots and floor 1's
+  //   opening.
   // Candies currently flying (see Projectile.cs). A List, not an array, because
   // it grows and shrinks as you fire and they hit walls. Loading a new map makes
   // a new Scene, so leftover projectiles vanish with the old map.
@@ -117,6 +144,7 @@ class Scene {
     // Read each map list from the WAD.
     // C#: ReadMap<Vertex> is a "generic" method: the <Vertex> part tells one
     // method which type to read, so it doesn't need a separate copy per type.
+    // C2 CHANGE: two art sets, one per world.
     real = new ArtSet(wad);
     cuteArt = new ArtSet(cuteWad);
     vertexes = wad.ReadMap<Vertex>(mapName);
@@ -200,6 +228,9 @@ class Scene {
       segment.invLength = invLength;
     }
 
+    // C2 CHANGE: the original skipped these things while linking them; now they're
+    //   marked hidden once. The rest of the constructor down to LinkThings() is new:
+    //   the opening, monsters, movers and the extra slots.
     // Hide things that aren't on the hardest difficulty, or are only in
     // multiplayer, plus the player starts (types 1-4: that's you, not a sprite).
     // C#: `0b10100` is a number written in binary; `&` keeps only those bits.
@@ -324,6 +355,8 @@ class Scene {
       dynamicLightSectors[i] = (sector.colormapIndex, maxColormapIdx);
     }
 
+    // C2 CHANGE: textures, flats and the sky are loaded for both worlds (here and in
+    //   readWallTexture and readFlatTexture above).
     // Sky, lighting tables, and a special colormap for the see-through Spectre monster.
     // Both worlds share the palette and lighting tables (art/palette/), so the
     // colormaps come from the real WAD only.
@@ -337,6 +370,7 @@ class Scene {
     colormaps[8].CopyTo(spectreColormap, 0x100);
     colormaps[12].CopyTo(spectreColormap, 0x200);
     colormaps[16].CopyTo(spectreColormap, 0x300);
+    // C2 NEW: the hit flash colormap.
     // A monster you just hit is drawn through this for a few frames: every
     // color pushed over half way to bright red (the nearest palette color).
     // Red, not white, so it still shows against the cute world's white paper.
@@ -354,6 +388,8 @@ class Scene {
       }
     }
   }
+  // C2 CHANGE: this was a loop in the original constructor and ran once. It moved here
+  //   to run every frame; the projectile, sleep Z and blood pile slots are new.
   // Puts every visible thing into the BSP tree, in the smallest node or
   // subsector that fully contains its sprite, so the renderer finds things
   // while walking the tree. Things are stored as linked lists
@@ -444,6 +480,8 @@ class Scene {
       }
     }
   }
+  // C2 NEW (down to FindSectorIdx): sprite sizes and animations, and the line, path and
+  //   sight checks used for collision, monsters and doors.
   // Half the width of the widest picture in an animation, loading the pictures
   // the first time an animation is seen. Remembered per animation.
   Dictionary<ThingType.DataEntry, double> spriteRadii = [];
@@ -613,6 +651,7 @@ class Scene {
     int segmentIdx = subsectors[childIdx].firstSegIdx;
     return segments[segmentIdx].frontSectorIdx;
   }  
+  // C2 CHANGE: Update takes the player too.
   // Called once per frame: monsters, projectiles, doors (the E key), light
   // effects, scrolling walls and animated textures.
   public void Update(InputState input, Player player) {
@@ -622,6 +661,8 @@ class Scene {
     // doorSectors remembers each changed sector's original height.
     // Real doors that open when you walk up and press "use" will replace this.
     frameCount++;
+    // C2 NEW (down to the doors toggle): monsters, the slingshot drop, projectiles,
+    //   movers and the boss win.
     // Move every projectile one frame; drop the ones that hit something.
     // C#: RemoveAll calls the lambda on each item and removes it when the lambda
     // returns true. `!p.Update(this)` is true once Update says "I'm done".
@@ -745,6 +786,7 @@ class Scene {
     LinkThings();
   }
 }
+// C2 NEW: ArtSet.
 // One world's full set of images for a map: every wall, floor, sprite and the
 // sky. The real and cute sets use the same names (cute.wad replaces lumps by
 // name), so swapping sets swaps every image at once.

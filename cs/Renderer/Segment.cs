@@ -5,6 +5,16 @@
 //                  upper/lower wall pieces and narrows what's still visible in that
 //                  column (clippingRanges), so the room behind shows through the gap.
 //   DrawWallColumn / DrawSkyColumn — the inner loops that copy texture pixels.
+//
+// ----------------------------------------------------------------------------
+// ORIGIN AND CHANGES
+// Started from Renderer/Segment.cs in kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// Changed for C^2 Doom:
+//   - wall textures wrap at their own height, not always 128 rows
+//   - door pictures are stretched to fill the doorway
+// Major changes below are marked "C2 NEW:" (code added for C^2 Doom) or
+// "C2 CHANGE:" (original code that was changed). Search for "C2 " to find them.
+// ----------------------------------------------------------------------------
 // ============================================================================
 partial class Renderer {
   void DrawSkyColumn(short column, short from, short upto) {
@@ -28,6 +38,9 @@ partial class Renderer {
       idx += viewportWidth;
     }
   }  
+  // C2 CHANGE: the original wrapped every wall texture at 128 rows (& 0x7f). It now
+  //   wraps at the texture's own height, and rowScale stretches door pictures (see
+  //   RenderPortal).
   void DrawWallColumn(
     short column, short from, short upto,
     Texture texture, byte[] colormap, double dist,
@@ -177,6 +190,7 @@ partial class Renderer {
         frontSector.ceilingHeight + sidedef.yOffset: 
         backSector.ceilingHeight + upperWallTexture.height + sidedef.yOffset;
     }
+    // C2 NEW: door pictures stretched to fill the doorway.
     // A door's face: the picture is stretched to cover the whole door once,
     // edge to edge and floor to ceiling, and rises with it as it opens. Without
     // this a 64-wide door picture repeats across a 128-wide doorway (two doors
@@ -251,6 +265,7 @@ partial class Renderer {
         double wallEnd = horizon - scale * (backSector.ceilingHeight - player.height);
         short wallUpto = (short)Math.Clamp(Math.Ceiling(wallEnd), rangeFrom, rangeUpto);
         if (rangeFrom < wallUpto) {
+          // C2 CHANGE: uses the door scale from above.
           double textureX = doorColScale == 1 ? segment.offset + interOffset + sidedef.xOffset :
             Math.Min((segment.offset + interOffset) * doorColScale, upperWallTexture.width - 1);
           DrawWallColumn(column, rangeFrom, wallUpto, upperWallTexture, colormap, dist, upperTexWorldTop, textureX, doorRowScale);

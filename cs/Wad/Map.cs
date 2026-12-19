@@ -11,6 +11,15 @@
 // class, where both variables point at the same object). That's why the code
 // uses `ref var x = ref array[i]` when it wants to change an element in place.
 // Indexes of -1 mean "none" (e.g. backSidedefIdx == -1 → one-sided, solid wall).
+//
+// ----------------------------------------------------------------------------
+// ORIGIN AND CHANGES
+// Started from Wad/Map.cs in kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// Added for C^2 Doom: more runtime fields on Thing (hidden, hasZ, z, anim,
+// animFrame, flashUntil).
+// Major changes below are marked "C2 NEW:" (code added for C^2 Doom) or
+// "C2 CHANGE:" (original code that was changed). Search for "C2 " to find them.
+// ----------------------------------------------------------------------------
 // ============================================================================
 
 // C#: an interface is a promise: "every type that says `: IMapComponent` has an
@@ -176,6 +185,8 @@ record struct Thing: IMapComponent {
     flags = lump.ReadShort();
   }
   public int sectorIdx, nextThingIdx;
+  // C2 NEW: hidden, hasZ, flashUntil, anim, animFrame and z. (sectorIdx, nextThingIdx
+  //   and the render cache below are from the original.)
   // Set by the game, not the file:
   //   hidden    — not drawn (a picked-up item, an unused projectile slot)
   //   anim      — if set, draw this animation instead of the type's own one,

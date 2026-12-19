@@ -5,6 +5,15 @@
 //   ThingType        — for every thing type number: its sprite names, how many
 //                      rotations it has, and flags like hanging from the ceiling.
 //                      New monsters and items for our game get added here.
+//
+// ----------------------------------------------------------------------------
+// ORIGIN AND CHANGES
+// Started from Wad/Animations.cs in kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// Added for C^2 Doom: ThingType.Frames (builds an animation from the sprite
+// lumps that exist) and our slingshot pickup, thing type 5001.
+// Major changes below are marked "C2 NEW:" (code added for C^2 Doom) or
+// "C2 CHANGE:" (original code that was changed). Search for "C2 " to find them.
+// ----------------------------------------------------------------------------
 // ============================================================================
 static class AnimatedTextures {
   static Dictionary<ShortString, ShortString> CreateDict(params (string name, string frames)[] pairs) {
@@ -67,6 +76,7 @@ static class ThingType {
     }
     return ret;
   }
+  // C2 NEW: ThingType.Frames.
   // Builds a DataEntry for one animation of a moving thing, e.g.
   // Frames(wad, "POSS", "ABCD") = the zombie's 4 walking pictures.
   // It looks in the WAD to find out how each frame is stored:
@@ -121,6 +131,7 @@ static class ThingType {
     (2006, "BFUG  A"),
     (2002, "MGUN  A"),
     (2005, "CSAW  A"),
+    // C2 NEW: our own thing type.
     (5001, "SLNG  A"),   // the slingshot / crossbow pickup (ours, art/*-art.wad)
     (2004, "PLAS  A"),
     (2003, "LAUN  A"),

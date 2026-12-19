@@ -16,6 +16,10 @@
 //
 // The sprites are Doom's placeholders (doom1.wad) until our guards and
 // scientists are drawn; Kinds below is the only place that names them.
+//
+// ----------------------------------------------------------------------------
+// NEW FILE for C^2 Doom: not part of kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// ----------------------------------------------------------------------------
 // ============================================================================
 class Monster {
   // How each kind of monster attacks.

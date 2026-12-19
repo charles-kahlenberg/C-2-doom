@@ -22,6 +22,10 @@
 // world for a moment; when you picked the real world, they do nothing.
 // The game loop calls Update once per frame (35 frames a second), before the
 // scene is updated, and the renderer reads Scene.cute as usual.
+// ----------------------------------------------------------------------------
+// NEW FILE for C^2 Doom: not part of kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// ----------------------------------------------------------------------------
+
 static class Slips {
   // Per-floor settings in seconds: (minGap, maxGap, curve). Index = floor.
   static readonly (double minGap, double maxGap, double curve)[] Settings = [

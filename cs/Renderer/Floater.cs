@@ -3,6 +3,11 @@
 // fences, see-through bars). They have holes, so they have to be drawn after
 // everything behind them, back to front, like sprites. FloaterRenderer draws one
 // gradually so sprites can be slotted in between its columns (see Thing.cs).
+//
+// ----------------------------------------------------------------------------
+// ORIGIN: Renderer/Floater.cs from kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// The code is unchanged in C^2 Doom; only the explanatory comments were added.
+// ----------------------------------------------------------------------------
 // ============================================================================
 partial class Renderer {
   Stack<FloaterRenderer> floaterPool = [];

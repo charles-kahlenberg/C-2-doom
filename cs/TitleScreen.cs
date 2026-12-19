@@ -11,6 +11,10 @@
 //
 // All positions are in Doom pixels (the 320 × 200 screen); Program.cs passes
 // where the screen starts in the window and `px`, window pixels per Doom pixel.
+//
+// ----------------------------------------------------------------------------
+// NEW FILE for C^2 Doom: not part of kfdf/fake-doom (MIT, https://github.com/kfdf/fake-doom).
+// ----------------------------------------------------------------------------
 // ============================================================================
 using System.IO;
 using System.Numerics;
